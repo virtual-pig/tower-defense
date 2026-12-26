@@ -255,6 +255,7 @@
       "rangeMilliCells": 1000,
       "aggroRangeMilliCells": 2000,
       "structureDamageMultiplierBp": 25000,
+      "primaryTargets": ["wall", "emplacement", "core"],
       "threatCost": 14,
       "tags": ["melee", "siege"]
     },

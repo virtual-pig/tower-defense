@@ -1,7 +1,9 @@
 param(
     [ValidateSet('recommended', 'shortwall', 'empty')]
     [string]$Scenario = 'recommended',
-    [int]$Repeats = 1
+    [int]$Repeats = 1,
+    [string]$Stage = '',
+    [switch]$AllStages
 )
 
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -13,5 +15,12 @@ $env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
 $env:DOTNET_NOLOGO = '1'
 
 $project = Join-Path $root 'src\TowerDefense.Sim.Headless\TowerDefense.Sim.Headless.csproj'
-& $dotnet run --project $project -c Release -- --scenario $Scenario --repeats $Repeats
+$cliArgs = @('--scenario', $Scenario, '--repeats', $Repeats)
+if ($AllStages) {
+    $cliArgs += '--all-stages'
+}
+elseif ($Stage) {
+    $cliArgs += @('--stage', $Stage)
+}
+& $dotnet run --project $project -c Release -- @cliArgs
 exit $LASTEXITCODE

@@ -34,6 +34,7 @@ public partial class ArenaView
     {
         Arrow,
         Slash,
+        Fire,
     }
 
     private sealed class PixelShot
@@ -362,7 +363,13 @@ public partial class ArenaView
         else
             return;
 
-        AddPixelShot(target, target, PixelShotKind.Slash, 0.14f, Palette.Hex("FF9A71"));
+        var isFire = Config is not null
+            && Config.EnemiesById.TryGetValue(enemy.EnemyId, out var def)
+            && def.DamageType == "fire";
+        if (isFire)
+            AddPixelShot(PixelEnemyCenter(enemy) + new Vector2(0, -10), target, PixelShotKind.Fire, 0.24f, Palette.Hex("FFB24B"));
+        else
+            AddPixelShot(target, target, PixelShotKind.Slash, 0.14f, Palette.Hex("FF9A71"));
     }
 
     private void AddPixelShot(Vector2 from, Vector2 to, PixelShotKind kind, float life, Color color)
@@ -515,13 +522,14 @@ public partial class ArenaView
             return;
 
         DrawRect(new Rect2(0, 0, BoardPixels, BoardPixels), Palette.Hex("14251B"));
-        DrawPixelGround();
+        var roadCells = BuildPixelRoadCells();
+        DrawPixelGround(roadCells);
         if (Phase == "prep")
         {
             DrawPixelGrid();
             DrawPixelRangePreview();
         }
-        DrawPixelDecorations();
+        DrawPixelDecorations(roadCells);
         if (Phase == "prep")
             DrawPixelEntryMarker();
         DrawPixelBase();
@@ -535,7 +543,7 @@ public partial class ArenaView
             DrawPixelHover();
     }
 
-    private void DrawPixelGround()
+    private void DrawPixelGround(HashSet<GridPos> roadCells)
     {
         for (var y = 0; y < Map!.Height; y++)
         {
@@ -544,7 +552,7 @@ public partial class ArenaView
                 string tileName;
                 if (x >= 6 && x <= 10 && y >= 6 && y <= 10)
                     tileName = "ground_stone_" + ((x * 5 + y * 3) & 3);
-                else if (y == 8 && x >= 11)
+                else if (roadCells.Contains(new GridPos(x, y)))
                     tileName = "ground_dirt_" + ((x * 3 + y) & 1);
                 else
                 {
@@ -561,19 +569,68 @@ public partial class ArenaView
             }
         }
 
-        // A shaded dirt shoulder for the lane from the right gate.
+        // Shaded dirt shoulders wherever a lane touches grass, for every active gate.
         var roadEdge = new Color(0.23f, 0.14f, 0.07f, 0.42f);
-        for (var x = 11; x < Map!.Width; x++)
+        foreach (var cell in roadCells)
         {
-            DrawRect(new Rect2(x * CellSize, 8 * CellSize, CellSize, 2), roadEdge);
-            DrawRect(new Rect2(x * CellSize, 9 * CellSize - 2, CellSize, 2), roadEdge);
+            var x = cell.X;
+            var y = cell.Y;
+            if (!roadCells.Contains(new GridPos(x, y - 1)))
+                DrawRect(new Rect2(x * CellSize, y * CellSize, CellSize, 2), roadEdge);
+            if (!roadCells.Contains(new GridPos(x, y + 1)))
+                DrawRect(new Rect2(x * CellSize, (y + 1) * CellSize - 2, CellSize, 2), roadEdge);
+            if (!roadCells.Contains(new GridPos(x - 1, y)))
+                DrawRect(new Rect2(x * CellSize, y * CellSize, 2, CellSize), roadEdge);
+            if (!roadCells.Contains(new GridPos(x + 1, y)))
+                DrawRect(new Rect2((x + 1) * CellSize - 2, y * CellSize, 2, CellSize), roadEdge);
         }
-        DrawRect(new Rect2(11 * CellSize - 2, 8 * CellSize, 2, CellSize), roadEdge);
 
         // The stone courtyard gets a dark, squared-off rim.
         var courtyard = new Rect2(6 * CellSize, 6 * CellSize, 5 * CellSize, 5 * CellSize);
         DrawRect(courtyard, new Color(0.09f, 0.12f, 0.15f, 0.72f), false, 3f);
         DrawRect(courtyard.Grow(-3f), new Color(0.72f, 0.63f, 0.48f, 0.35f), false, 1f);
+    }
+
+    /// <summary>
+    /// Straight dirt approach for every effective entry of the current stage:
+    /// from the border to the edge of the central stone courtyard.
+    /// </summary>
+    private HashSet<GridPos> BuildPixelRoadCells()
+    {
+        var roads = new HashSet<GridPos>();
+        if (Map is null)
+            return roads;
+
+        var minX = Math.Max(0, Map.BaseXMin - 1);
+        var maxX = Math.Min(Map.Width - 1, Map.BaseXMax + 1);
+        var minY = Math.Max(0, Map.BaseYMin - 1);
+        var maxY = Math.Min(Map.Height - 1, Map.BaseYMax + 1);
+        foreach (var name in GetEntryNames())
+        {
+            var entry = Map.GetEntryPoint(name);
+            var x = entry.X;
+            var y = entry.Y;
+            var guard = 0;
+            while (guard++ < Map.Width + Map.Height)
+            {
+                if (x >= minX && x <= maxX && y >= minY && y <= maxY)
+                    break;
+                if (Map.IsBaseCell(new GridPos(x, y)))
+                    break;
+                roads.Add(new GridPos(x, y));
+                if (x < minX)
+                    x++;
+                else if (x > maxX)
+                    x--;
+                else if (y < minY)
+                    y++;
+                else if (y > maxY)
+                    y--;
+                else
+                    break;
+            }
+        }
+        return roads;
     }
 
     private void DrawPixelGrid()
@@ -586,10 +643,12 @@ public partial class ArenaView
         }
     }
 
-    private void DrawPixelDecorations()
+    private void DrawPixelDecorations(HashSet<GridPos> roadCells)
     {
         foreach (var tree in PixelTrees)
         {
+            if (roadCells.Contains(new GridPos(tree.X, tree.Y)))
+                continue;
             var texture = PixelArt!.Get(tree.Texture);
             if (texture is null)
                 continue;
@@ -601,6 +660,8 @@ public partial class ArenaView
 
         foreach (var rock in PixelRocks)
         {
+            if (roadCells.Contains(new GridPos(rock.X, rock.Y)))
+                continue;
             var texture = PixelArt!.Get("rock");
             if (texture is null)
                 continue;
@@ -610,6 +671,8 @@ public partial class ArenaView
 
         foreach (var flower in PixelFlowers)
         {
+            if (roadCells.Contains(new GridPos(flower.X, flower.Y)))
+                continue;
             var texture = PixelArt!.Get("flowers");
             if (texture is null)
                 continue;
@@ -619,6 +682,8 @@ public partial class ArenaView
 
         foreach (var barrel in PixelBarrels)
         {
+            if (roadCells.Contains(new GridPos(barrel.X, barrel.Y)))
+                continue;
             var texture = PixelArt!.Get("barrel");
             if (texture is null)
                 continue;
@@ -629,6 +694,8 @@ public partial class ArenaView
 
         foreach (var crate in PixelCrates)
         {
+            if (roadCells.Contains(new GridPos(crate.X, crate.Y)))
+                continue;
             var texture = PixelArt!.Get("crate");
             if (texture is null)
                 continue;
@@ -663,37 +730,44 @@ public partial class ArenaView
     {
         if (Map is null)
             return;
-        var entry = Map.GetEntryPoint(EntryPointName);
-        var center = CellCenter(entry);
-        var dir = entry.X == Map.Width - 1
-            ? new Vector2(-1, 0)
-            : entry.X == 0
-                ? new Vector2(1, 0)
-                : entry.Y == Map.Height - 1
-                    ? new Vector2(0, -1)
-                    : new Vector2(0, 1);
         var pulse = 0.70f + 0.30f * (0.5f + 0.5f * Mathf.Sin((float)_pixelClock * 4.2f));
         var orange = new Color(0.94f, 0.37f, 0.20f, pulse);
-        var perpendicular = new Vector2(-dir.Y, dir.X);
-        for (var i = 0; i < 2; i++)
+        foreach (var entryName in GetEntryNames())
         {
-            var shift = i * 15f;
-            var start = center - dir * (16f + shift);
-            var tip = center + dir * (6f + shift);
-            DrawLine(start, tip, orange, 4f, false);
-            DrawColoredPolygon(new[]
+            var entry = Map.GetEntryPoint(entryName);
+            var center = CellCenter(entry);
+            var dir = entry.X == Map.Width - 1
+                ? new Vector2(-1, 0)
+                : entry.X == 0
+                    ? new Vector2(1, 0)
+                    : entry.Y == Map.Height - 1
+                        ? new Vector2(0, -1)
+                        : new Vector2(0, 1);
+            var perpendicular = new Vector2(-dir.Y, dir.X);
+            for (var i = 0; i < 2; i++)
             {
-                tip + dir * 9f,
-                tip - dir * 3f + perpendicular * 7f,
-                tip - dir * 3f - perpendicular * 7f,
-            }, orange);
-        }
+                var shift = i * 15f;
+                var start = center - dir * (16f + shift);
+                var tip = center + dir * (6f + shift);
+                DrawLine(start, tip, orange, 4f, false);
+                DrawColoredPolygon(new[]
+                {
+                    tip + dir * 9f,
+                    tip - dir * 3f + perpendicular * 7f,
+                    tip - dir * 3f - perpendicular * 7f,
+                }, orange);
+            }
 
-        if (UiFont is not null)
-        {
-            var textPos = new Vector2(center.X - 40f, center.Y - 34f);
-            DrawString(UiFont, textPos + new Vector2(1, 2), "入口", HorizontalAlignment.Center, 80, 12, new Color(0.05f, 0.08f, 0.06f, 0.9f));
-            DrawString(UiFont, textPos, "入口", HorizontalAlignment.Center, 80, 12, Palette.Hex("FFE4B5"));
+            if (UiFont is not null)
+            {
+                var label = EntryLabel(entryName);
+                var offsetX = entry.X == 0 ? 28f : entry.X == Map.Width - 1 ? -28f : 0f;
+                var textPos = new Vector2(
+                    center.X + offsetX - 40f,
+                    entry.Y == 0 ? center.Y + 32f : center.Y - 34f);
+                DrawString(UiFont, textPos + new Vector2(1, 2), label, HorizontalAlignment.Center, 80, 12, new Color(0.05f, 0.08f, 0.06f, 0.9f));
+                DrawString(UiFont, textPos, label, HorizontalAlignment.Center, 80, 12, Palette.Hex("FFE4B5"));
+            }
         }
     }
 
@@ -1017,7 +1091,9 @@ public partial class ArenaView
     private void DrawPixelEnemy(EnemySnapshot enemy, int tick)
     {
         var center = PixelEnemyCenter(enemy);
-        DrawPixelShadow(new Vector2(center.X, center.Y + 22f), 18f, 7f, 0.42f);
+        var scale = PixelEnemyScale(enemy.EnemyId);
+        var relativeScale = scale / 1.667f;
+        DrawPixelShadow(new Vector2(center.X, center.Y + 22f), 18f * relativeScale, 7f * relativeScale, 0.42f);
 
         var facing = _pixelEnemyFacing.TryGetValue(enemy.Id, out var f) ? f.ToLowerInvariant() : "s";
         var attacking = enemy.LastAttackTick >= 0
@@ -1031,15 +1107,79 @@ public partial class ArenaView
         var frame = attacking
             ? Mathf.Clamp(tick - enemy.LastAttackTick, 0, frames - 1)
             : (int)(tick / 3f + enemy.Id * 2) % frames;
-        var bottom = center.Y + 38f;
-        var rect = new Rect2(center.X - 40f, bottom - 80f, 80f, 80f);
+        var bottom = PixelEnemyBottom(center, scale);
+        var size = Mathf.Round(48f * scale);
+        var rect = new Rect2(center.X - size * 0.5f, bottom - size, size, size);
         var source = new Rect2(frame * 48, 0, 48, 48);
-        DrawTextureRectRegion(texture, rect, source);
+        DrawTextureRectRegion(texture, rect, source, PixelEnemyTint(enemy.EnemyId));
         if (_pixelEnemyFlash.TryGetValue(enemy.Id, out var until) && until > _pixelClock)
         {
             var white = PixelArt.GetWhite(textureName);
             if (white is not null)
                 DrawTextureRectRegion(white, rect, source, new Color(1, 1, 1, 0.65f));
+        }
+
+        DrawPixelEnemyAccessory(enemy.EnemyId, center, relativeScale, tick);
+    }
+
+    private static float PixelEnemyScale(string enemyId) => enemyId switch
+    {
+        "shield" => 1.95f,
+        "torch" => 1.60f,
+        "engineer" => 1.80f,
+        "ram" => 1.95f,
+        "catapult" => 1.75f,
+        "standard_bearer" => 1.72f,
+        "boss_vanguard" => 2.15f,
+        _ => 1.667f,
+    };
+
+    private static Color PixelEnemyTint(string enemyId) => enemyId switch
+    {
+        "shield" => new Color(0.62f, 0.72f, 0.90f, 1f),
+        "torch" => new Color(1.35f, 0.70f, 0.42f, 1f),
+        "engineer" => new Color(1.15f, 0.95f, 0.55f, 1f),
+        "boss_vanguard" => new Color(0.88f, 0.65f, 0.93f, 1f),
+        _ => Colors.White,
+    };
+
+    private static float PixelEnemyBottom(Vector2 center, float scale) =>
+        center.Y + 38f * scale / 1.667f;
+
+    private void DrawPixelEnemyAccessory(string enemyId, Vector2 center, float relativeScale, int tick)
+    {
+        switch (enemyId)
+        {
+            case "shield":
+            {
+                var shield = PixelArt?.ShieldIcon;
+                if (shield is not null)
+                {
+                    var size = 18f * relativeScale;
+                    DrawTextureRect(shield, new Rect2(center.X - 26f * relativeScale, center.Y - 8f, size, size), false);
+                }
+                break;
+            }
+            case "torch":
+            {
+                const float flicker = 2f;
+                var x = center.X - 24f * relativeScale;
+                var y = center.Y - 2f;
+                var wobble = ((tick / 2) & 1) == 0 ? -flicker : flicker;
+                DrawRect(new Rect2(x - 4f, y - 13f + wobble, 8f, 15f), new Color(0.94f, 0.28f, 0.10f, 0.95f));
+                DrawRect(new Rect2(x - 2f, y - 9f + wobble, 4f, 9f), new Color(1f, 0.72f, 0.20f, 0.95f));
+                DrawRect(new Rect2(x - 1f, y - 6f + wobble, 2f, 4f), new Color(1f, 0.94f, 0.62f, 0.95f));
+                break;
+            }
+            case "engineer":
+            {
+                var handleX = center.X + 16f * relativeScale;
+                var top = center.Y - 26f * relativeScale;
+                DrawRect(new Rect2(handleX, top, 3f, 16f * relativeScale), new Color(0.43f, 0.29f, 0.16f, 1f));
+                DrawRect(new Rect2(handleX - 6f, top - 4f, 15f, 6f), new Color(0.68f, 0.72f, 0.77f, 1f));
+                DrawRect(new Rect2(handleX - 7f, top - 2f, 17f, 2f), new Color(0.88f, 0.90f, 0.93f, 1f));
+                break;
+            }
         }
     }
 
@@ -1078,7 +1218,10 @@ public partial class ArenaView
         foreach (var enemy in snapshot.Enemies)
         {
             var center = PixelEnemyCenter(enemy);
-            DrawPixelBar(center.X, center.Y - 48f, 32f, enemy.Hp / (float)enemy.MaxHp, Palette.Hex("DF5A4D"));
+            var scale = PixelEnemyScale(enemy.EnemyId);
+            var top = PixelEnemyBottom(center, scale) - 48f * scale - 8f;
+            var width = 32f + (scale - 1.667f) * 12f;
+            DrawPixelBar(center.X, top, width, enemy.Hp / (float)enemy.MaxHp, Palette.Hex("DF5A4D"));
         }
 
         var baseRect = BasePixelRect();
@@ -1125,6 +1268,20 @@ public partial class ArenaView
                 }, color);
                 if (progress > 0.84f)
                     DrawPixelImpact(shot.To, color, 0.55f);
+            }
+            else if (shot.Kind == PixelShotKind.Fire)
+            {
+                var position = shot.From.Lerp(shot.To, Mathf.Clamp(progress, 0f, 1f));
+                var flicker = Mathf.Sin((float)_pixelClock * 27f + shot.From.X) * 2.5f;
+                var core = position + new Vector2(0, flicker);
+                var outer = new Color(0.94f, 0.31f, 0.11f, alpha);
+                var middle = new Color(1f, 0.70f, 0.20f, alpha);
+                var inner = new Color(1f, 0.95f, 0.67f, alpha);
+                DrawRect(new Rect2(core.X - 7f, core.Y - 7f, 14f, 14f), outer);
+                DrawRect(new Rect2(core.X - 4f, core.Y - 4f, 8f, 8f), middle);
+                DrawRect(new Rect2(core.X - 2f, core.Y - 2f, 4f, 4f), inner);
+                if (progress > 0.80f)
+                    DrawPixelImpact(shot.To, color, 0.65f);
             }
             else
             {

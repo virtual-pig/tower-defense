@@ -2,7 +2,7 @@
 
 ## CraftPix 免费素材包（仅本地使用）
 
-本项目的 1-1 像素风外观使用了下面三套 **CraftPix 免费素材包** 中的部分
+本项目的 1-1 至 1-6 像素风外观使用了下面三套 **CraftPix 免费素材包** 中的部分
 PNG 帧图。为了遵守 CraftPix 的免费素材许可，**原始 PNG / PSD 与从它们裁剪
 出来的运行时素材都不提交到公开仓库**，只保存在本地工作区（`game/art/third_party/`
 与 `_work/` 均已被 `.gitignore` 忽略）。
@@ -11,7 +11,7 @@ PNG 帧图。为了遵守 CraftPix 的免费素材许可，**原始 PNG / PSD �
 |---|---|---|
 | Free Medieval Fortress Top-Down Pixel Minigame Kit | https://craftpix.net/freebies/free-medieval-fortress-top-down-pixel-minigame-kit/ | 草地/土路/石地、城堡主楼、石墙、木栅栏、树木、岩石、木桶、木箱、花、火把 |
 | Free Archer Towers Pixel Art for Tower Defense | https://craftpix.net/freebies/free-archer-towers-pixel-art-for-tower-defense/ | 猎弓台/强弩台塔身与塔上的弓手动画 |
-| Free Field Enemies Pixel Art for Tower Defense | https://craftpix.net/freebies/free-field-enemies-pixel-art-for-tower-defense/ | 1-1 掠袭者使用的绿色哥布林（站立、行走、攻击） |
+| Free Field Enemies Pixel Art for Tower Defense | https://craftpix.net/freebies/free-field-enemies-pixel-art-for-tower-defense/ | 掠袭者/盾卫/火把兵/工兵共用的绿色哥布林基础帧（站立、行走、攻击） |
 
 许可说明页面：https://craftpix.net/file-licenses/
 

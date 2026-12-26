@@ -322,6 +322,12 @@ public sealed class EnemyDef
     public int StructureDamageMultiplierBp { get; set; } = 10_000;
     public int ThreatCost { get; set; }
     public string[] Tags { get; set; } = Array.Empty<string>();
+    /// <summary>
+    /// Optional target classes this enemy prefers over ordinary defenders.
+    /// "wall" = walls, "emplacement" = archer towers, "core" = the base.
+    /// An empty list keeps the original defender-first behaviour.
+    /// </summary>
+    public string[] PrimaryTargets { get; set; } = Array.Empty<string>();
     public AuraDef? Aura { get; set; }
     public SlamDef? Slam { get; set; }
 }
@@ -357,6 +363,30 @@ public sealed class StageDef
     public List<WaveDef> Waves { get; set; } = new();
     public List<Placement> RecommendedDefense { get; set; } = new();
 
+    public string GetEffectiveEntryPoint(int waveIndex) =>
+        GetEffectiveEntryPoint(Waves[waveIndex]);
+
+    public string GetEffectiveEntryPoint(WaveDef wave) =>
+        string.IsNullOrWhiteSpace(wave.EntryPoint) ? EntryPoint : wave.EntryPoint;
+
+    /// <summary>
+    /// Distinct entry points used by this stage, in wave order.  A stage with
+    /// only the legacy stage-level entryPoint simply returns that one.
+    /// </summary>
+    public IReadOnlyList<string> ActiveEntryPoints()
+    {
+        var result = new List<string>();
+        foreach (var wave in Waves)
+        {
+            var entry = GetEffectiveEntryPoint(wave);
+            if (!result.Contains(entry))
+                result.Add(entry);
+        }
+        if (result.Count == 0)
+            result.Add(EntryPoint);
+        return result;
+    }
+
     public static StageDef Load(string path)
     {
         var json = File.ReadAllText(path);
@@ -388,6 +418,9 @@ public sealed class StageDef
                 throw new InvalidOperationException($"Wave {i + 1} has invalid count or spawn interval.");
             if (!config.EnemiesById.ContainsKey(wave.EnemyId))
                 throw new InvalidOperationException($"Wave {i + 1} references unknown enemy '{wave.EnemyId}'.");
+            var entryPoint = GetEffectiveEntryPoint(wave);
+            if (!config.Grid.EntryPoints.ContainsKey(entryPoint))
+                throw new InvalidOperationException($"Wave {i + 1} references unknown entryPoint '{entryPoint}'.");
         }
     }
 }
@@ -404,6 +437,8 @@ public sealed class WaveDef
     public string EnemyId { get; set; } = "raider";
     public int Count { get; set; }
     public int SpawnIntervalTicks { get; set; } = 12;
+    /// <summary>Optional override of the stage-level entry point for this wave.</summary>
+    public string? EntryPoint { get; set; }
 }
 
 public sealed class Placement

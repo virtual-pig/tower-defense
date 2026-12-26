@@ -100,6 +100,7 @@ public sealed class BattleSimulation
         public int MoveProgress;
         public GridPos[]? Path;
         public int PathIndex;
+        public bool PreferHorizontal;
         public bool AttackingBase;
         public int? TargetDefenderId;
         public int SeenTopologyVersion;
@@ -111,7 +112,6 @@ public sealed class BattleSimulation
     private readonly GameMap _map;
     private readonly BuildDef[] _builds = Array.Empty<BuildDef>();
     private readonly EnemyDef[] _enemyDefs = Array.Empty<EnemyDef>();
-    private readonly GridPos _entryPoint;
     private readonly int _detourRatioBp;
     private readonly int _tickRate;
     private readonly Defender[] _defenders;
@@ -120,7 +120,6 @@ public sealed class BattleSimulation
     private readonly int[] _spawnedPerWave;
     private readonly int[] _waveStartTick;
     private readonly int[] _waveNextSpawnTick;
-    private readonly bool _preferHorizontal;
 
     private int _tick;
     private BattleOutcome _outcome = BattleOutcome.Ongoing;
@@ -148,8 +147,6 @@ public sealed class BattleSimulation
         _map = new GameMap(config);
         _builds = config.BuildList.ToArray();
         _enemyDefs = config.Enemies.ToArray();
-        _entryPoint = _map.GetEntryPoint(stage.EntryPoint);
-        _preferHorizontal = stage.EntryPoint is "left" or "right";
         _spawnedPerWave = new int[stage.Waves.Count];
         _waveStartTick = new int[stage.Waves.Count];
         _waveNextSpawnTick = new int[stage.Waves.Count];
@@ -332,14 +329,16 @@ public sealed class BattleSimulation
             if (_spawnedPerWave[i] >= wave.Count || _tick < _waveNextSpawnTick[i])
                 continue;
             var enemyDef = GetEnemyDef(wave.EnemyId);
+            var entryPoint = _map.GetEntryPoint(_stage.GetEffectiveEntryPoint(i));
             var enemy = new Enemy
             {
                 Id = ++_nextEnemyId,
                 Def = enemyDef,
                 WaveIndex = i,
                 Hp = enemyDef.MaxHp,
-                Cell = _entryPoint,
-                MoveTarget = _entryPoint,
+                Cell = entryPoint,
+                MoveTarget = entryPoint,
+                PreferHorizontal = entryPoint.X is 0 || entryPoint.X == _map.Width - 1,
                 SeenTopologyVersion = _topologyVersion,
                 StepPerTick = Math.Max(1, enemyDef.MoveSpeedMilliCellsPerSec / _tickRate),
             };
@@ -487,7 +486,7 @@ public sealed class BattleSimulation
         if (enemy.TargetDefenderId is int defenderId)
         {
             var defender = GetLivingDefender(defenderId);
-            if (defender is not null && defender.Def.Kind != BuildKind.Wall)
+            if (defender is not null && CanBePrimaryTarget(enemy, defender))
             {
                 if (IsEnemyInAttackRange(enemy, defender))
                 {
@@ -537,9 +536,10 @@ public sealed class BattleSimulation
             enemy.PathIndex = 0;
         }
 
-        // Priority 2: a living defender within aggro range that can actually be
-        // reached. A spear/archer behind an intact wall is not "attackable", so
-        // it must not make the enemy stand still forever.
+        // Priority 2: a living primary target within aggro range that can
+        // actually be reached. For ordinary raiders this is the original
+        // reachable-spearman/archer check; for fire and siege units the
+        // configured primaryTargets (walls/emplacements) are used instead.
         if (TryFindDefenderChase(enemy, out var targetDefender, out var chasePath))
         {
             enemy.TargetDefenderId = targetDefender.Id;
@@ -625,6 +625,25 @@ public sealed class BattleSimulation
         }
     }
 
+    private bool CanBePrimaryTarget(Enemy enemy, Defender defender)
+    {
+        if (enemy.Def.PrimaryTargets.Length == 0)
+            return defender.Def.Kind is BuildKind.Spear or BuildKind.Archer;
+
+        return defender.Def.Kind switch
+        {
+            BuildKind.Wall => enemy.Def.PrimaryTargets.Contains("wall"),
+            BuildKind.Archer => enemy.Def.PrimaryTargets.Contains("emplacement"),
+            _ => false,
+        };
+    }
+
+    /// <summary>
+    /// Finds the best reachable target for this enemy.  Enemies without
+    /// primaryTargets keep the original "reachable spearman/archer" behaviour.
+    /// Fire and siege units can instead prefer walls and emplacements as
+    /// configured and never chase spearmen as primary targets.
+    /// </summary>
     private bool TryFindDefenderChase(Enemy enemy, out Defender target, out GridPos[] path)
     {
         target = null!;
@@ -637,7 +656,7 @@ public sealed class BattleSimulation
 
         foreach (var defender in _defenders)
         {
-            if (!defender.Alive || defender.Def.Kind is not (BuildKind.Spear or BuildKind.Archer))
+            if (!defender.Alive || !CanBePrimaryTarget(enemy, defender))
                 continue;
             var distanceSquared = DistanceSquaredMilli(enemy.Cell, defender.Cell);
             if (distanceSquared > aggroSquared)
@@ -720,7 +739,7 @@ public sealed class BattleSimulation
         var dx = Math.Sign(goal.X - enemy.Cell.X);
         var dy = Math.Sign(goal.Y - enemy.Cell.Y);
         var candidates = new List<(int Dx, int Dy)>(2);
-        if (_preferHorizontal)
+        if (enemy.PreferHorizontal)
         {
             if (dx != 0) candidates.Add((dx, 0));
             if (dy != 0) candidates.Add((0, dy));

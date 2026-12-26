@@ -21,6 +21,8 @@ public partial class ArenaView : Control
     public BattleSnapshot? Snapshot { get; set; }
     public string Phase { get; set; } = "prep";
     public string EntryPointName { get; set; } = "right";
+    /// <summary>All entrances active in the current stage. Falls back to EntryPointName when empty.</summary>
+    public IReadOnlyList<string> EntryPointNames { get; set; } = Array.Empty<string>();
     public int DeploymentBudget { get; set; } = 220;
     public string? SelectedBlueprintId { get; set; }
     public Font? UiFont { get; set; }
@@ -103,7 +105,9 @@ public partial class ArenaView : Control
     {
         if (Config is null || Map is null)
             return;
-        var entry = Map.GetEntryPoint(EntryPointName);
+        var entryCells = GetEntryNames()
+            .Select(name => Map.GetEntryPoint(name))
+            .ToHashSet();
         var prepOccupied = BuildPrepOccupancy();
         var selectedDef = GetSelectedBlueprint();
         var buildMode = Phase == "prep";
@@ -119,7 +123,7 @@ public partial class ArenaView : Control
                 if (Map.IsBaseCell(pos))
                     fill = Palette.BaseCell;
                 else if (Map.IsBorderCell(pos))
-                    fill = pos == entry ? Palette.Hex("F1D8CB") : Palette.BorderCell;
+                    fill = entryCells.Contains(pos) ? Palette.Hex("F1D8CB") : Palette.BorderCell;
                 else
                     fill = (x + y) % 2 == 0 ? Palette.BoardLight : Palette.BoardDark;
 
@@ -213,23 +217,35 @@ public partial class ArenaView : Control
     {
         if (Map is null)
             return;
-        var entry = Map.GetEntryPoint(EntryPointName);
-        var center = CellCenter(entry);
         var coral = Palette.Coral;
-        var arrowX = entry.X == 0 ? center.X - 10 : entry.X == Map.Width - 1 ? center.X + 10 : center.X;
-        var arrowY = entry.Y == 0 ? center.Y - 10 : entry.Y == Map.Height - 1 ? center.Y + 10 : center.Y;
-        var dir = entry.X == Map.Width - 1 ? new Vector2(-1, 0) : entry.X == 0 ? new Vector2(1, 0) : entry.Y == Map.Height - 1 ? new Vector2(0, -1) : new Vector2(0, 1);
-        var start = new Vector2(arrowX, arrowY) - dir * 11;
-        var tip = new Vector2(arrowX, arrowY) + dir * 10;
-        DrawLine(start, tip, coral, 3.0f, true);
-        var perpendicular = new Vector2(-dir.Y, dir.X);
-        var wingA = tip - dir * 9 + perpendicular * 6;
-        var wingB = tip - dir * 9 - perpendicular * 6;
-        DrawColoredPolygon(new[] { tip + dir * 3, wingA, wingB }, coral);
-
-        if (Phase != "battle" && UiFont is not null && entry.X == Map.Width - 1)
+        foreach (var entryName in GetEntryNames())
         {
-            DrawString(UiFont, new Vector2(entry.X * CellSize - 92, entry.Y * CellSize + 3), "右入口", HorizontalAlignment.Right, 80, 11, coral);
+            var entry = Map.GetEntryPoint(entryName);
+            var center = CellCenter(entry);
+            var dir = entry.X == Map.Width - 1
+                ? new Vector2(-1, 0)
+                : entry.X == 0
+                    ? new Vector2(1, 0)
+                    : entry.Y == Map.Height - 1
+                        ? new Vector2(0, -1)
+                        : new Vector2(0, 1);
+            var start = center - dir * 16;
+            var tip = center + dir * 14;
+            DrawLine(start, tip, coral, 3.0f, true);
+            var perpendicular = new Vector2(-dir.Y, dir.X);
+            var wingA = tip - dir * 9 + perpendicular * 6;
+            var wingB = tip - dir * 9 - perpendicular * 6;
+            DrawColoredPolygon(new[] { tip + dir * 3, wingA, wingB }, coral);
+
+            if (Phase != "battle" && UiFont is not null)
+            {
+                var label = EntryLabel(entryName);
+                var offsetX = entry.X == 0 ? 28f : entry.X == Map.Width - 1 ? -28f : 0f;
+                var textPos = new Vector2(
+                    center.X + offsetX - 40f,
+                    entry.Y == 0 ? center.Y + 24f : center.Y - 34f);
+                DrawString(UiFont, textPos, label, HorizontalAlignment.Center, 80, 12, coral);
+            }
         }
     }
 
@@ -452,6 +468,24 @@ public partial class ArenaView : Control
             result[new GridPos(placement.X, placement.Y)] = placement;
         return result;
     }
+
+    private IReadOnlyList<string> GetEntryNames()
+    {
+        if (EntryPointNames.Count > 0)
+            return EntryPointNames;
+        return string.IsNullOrWhiteSpace(EntryPointName)
+            ? Array.Empty<string>()
+            : new[] { EntryPointName };
+    }
+
+    private static string EntryLabel(string name) => name switch
+    {
+        "right" => "右入口",
+        "left" => "左入口",
+        "top" => "上入口",
+        "bottom" => "下入口",
+        _ => "入口",
+    };
 
     private int GetPrepSpent()
     {

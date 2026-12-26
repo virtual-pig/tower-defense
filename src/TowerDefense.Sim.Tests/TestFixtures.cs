@@ -13,6 +13,14 @@ internal static class TestFixtures
         return (config, stage);
     }
 
+    public static (BalanceConfig Config, IReadOnlyList<StageDef> Stages) LoadCampaign()
+    {
+        var root = RepoPaths.FindRoot();
+        var config = BalanceConfig.Load(Path.Combine(root, "config", "balance.v0.2.json"));
+        var stages = StageCatalog.LoadDirectory(Path.Combine(root, "config", "stages"), config);
+        return (config, stages);
+    }
+
     public static List<Placement> Recommended(StageDef stage) =>
         stage.RecommendedDefense
             .Select(p => new Placement { BlueprintId = p.BlueprintId, X = p.X, Y = p.Y })
@@ -28,13 +36,15 @@ internal static class TestFixtures
         new() { BlueprintId = "bow_wood", X = 10, Y = 9 },
     };
 
-    public static StageDef SingleRaiderStage(StageDef source) => new()
+    public static StageDef SingleRaiderStage(StageDef source) => SingleEnemyStage(source, "raider");
+
+    public static StageDef SingleEnemyStage(StageDef source, string enemyId, string? entryPoint = null) => new()
     {
         SchemaVersion = source.SchemaVersion,
         Id = source.Id + "-single-raider-test",
         Name = "single-raider priority test",
         RulesetId = source.RulesetId,
-        Description = "Test fixture: one raider, first wave at tick 0.",
+        Description = $"Test fixture: one {enemyId}, first wave at tick 0.",
         DeploymentBudget = source.DeploymentBudget,
         EntryPoint = source.EntryPoint,
         FirstWaveDelayTicks = 0,
@@ -46,7 +56,7 @@ internal static class TestFixtures
         },
         Waves = new List<WaveDef>
         {
-            new() { Wave = 1, EnemyId = "raider", Count = 1, SpawnIntervalTicks = 10 },
+            new() { Wave = 1, EnemyId = enemyId, Count = 1, SpawnIntervalTicks = 10, EntryPoint = entryPoint },
         },
         RecommendedDefense = new List<Placement>(),
     };

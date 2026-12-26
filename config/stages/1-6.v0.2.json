@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "id": "1-6",
+  "name": "铁火合围",
+  "rulesetId": "solo-baseline-v0.2",
+  "description": "第六关：左侧与下方同时开放入口。掠袭者、盾卫、火把兵和工兵全部登场，两道防线缺一不可。",
+  "deploymentBudget": 600,
+  "entryPoint": "left",
+  "firstWaveDelayTicks": 60,
+  "maxDurationTicks": 9600,
+  "waveTrigger": {
+    "nextWaveAliveRatioBp": 2000,
+    "nextWaveMaxDelayTicks": 360
+  },
+  "waves": [
+    { "wave": 1, "enemyId": "raider", "count": 5, "spawnIntervalTicks": 12, "entryPoint": "left" },
+    { "wave": 2, "enemyId": "raider", "count": 5, "spawnIntervalTicks": 12, "entryPoint": "bottom" },
+    { "wave": 3, "enemyId": "shield", "count": 3, "spawnIntervalTicks": 18, "entryPoint": "bottom" },
+    { "wave": 4, "enemyId": "torch", "count": 4, "spawnIntervalTicks": 15, "entryPoint": "left" },
+    { "wave": 5, "enemyId": "engineer", "count": 4, "spawnIntervalTicks": 15, "entryPoint": "left" },
+    { "wave": 6, "enemyId": "torch", "count": 4, "spawnIntervalTicks": 15, "entryPoint": "bottom" },
+    { "wave": 7, "enemyId": "shield", "count": 4, "spawnIntervalTicks": 18, "entryPoint": "left" }
+  ],
+  "recommendedDefense": [
+    { "blueprintId": "wall_wood", "x": 4, "y": 6 },
+    { "blueprintId": "wall_wood", "x": 4, "y": 7 },
+    { "blueprintId": "wall_stone", "x": 4, "y": 8 },
+    { "blueprintId": "wall_wood", "x": 4, "y": 9 },
+    { "blueprintId": "wall_wood", "x": 4, "y": 10 },
+    { "blueprintId": "spear_stone", "x": 5, "y": 7 },
+    { "blueprintId": "spear_stone", "x": 5, "y": 9 },
+    { "blueprintId": "bow_wood", "x": 6, "y": 7 },
+    { "blueprintId": "bow_wood", "x": 6, "y": 9 },
+    { "blueprintId": "wall_wood", "x": 6, "y": 12 },
+    { "blueprintId": "wall_wood", "x": 7, "y": 12 },
+    { "blueprintId": "wall_stone", "x": 8, "y": 12 },
+    { "blueprintId": "wall_wood", "x": 9, "y": 12 },
+    { "blueprintId": "wall_wood", "x": 10, "y": 12 },
+    { "blueprintId": "spear_stone", "x": 7, "y": 11 },
+    { "blueprintId": "spear_stone", "x": 9, "y": 11 },
+    { "blueprintId": "bow_wood", "x": 7, "y": 10 },
+    { "blueprintId": "bow_wood", "x": 9, "y": 10 }
+  ]
+}

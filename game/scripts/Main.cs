@@ -11,12 +11,14 @@ public partial class Main : Control
 
     private BalanceConfig _config = null!;
     private StageDef _stage = null!;
+    private IReadOnlyList<StageDef> _stages = Array.Empty<StageDef>();
     private GameMap _map = null!;
     private Font _uiFont = null!;
     private PixelArt _art = null!;
 
     private ArenaView _arena = null!;
     private readonly Dictionary<string, Button> _blueprintButtons = new();
+    private readonly Dictionary<string, Button> _stageButtons = new();
     private readonly List<Placement> _placements = new();
     private string _selectedBlueprintId = "wall_wood";
     private string _phase = "prep";
@@ -36,6 +38,7 @@ public partial class Main : Control
     private Label _battleWaveLabel = null!;
     private Label _battleEnemiesLabel = null!;
     private Label _battleTimeLabel = null!;
+    private Label _battleNextWaveLabel = null!;
     private ProgressBar _baseBar = null!;
     private Button _startButton = null!;
     private Button _speedButton = null!;
@@ -47,6 +50,12 @@ public partial class Main : Control
     private Label _resultStars = null!;
     private Label _resultSubtitle = null!;
     private Label _resultStats = null!;
+    private Button _resultPrimary = null!;
+    private string? _pendingNextStageId;
+
+    private Label _headerSubtitle = null!;
+    private Label _stageTitle = null!;
+    private Label _stageDescription = null!;
 
     private static readonly string[] FirstBatchBlueprintOrder =
     {
@@ -71,8 +80,8 @@ public partial class Main : Control
         {
             var dataDir = ProjectSettings.GlobalizePath("res://data");
             _config = BalanceConfig.Load(Path.Combine(dataDir, "balance.v0.2.json"));
-            _stage = StageDef.Load(Path.Combine(dataDir, "stages", "1-1.v0.2.json"));
-            _stage.Validate(_config);
+            _stages = StageCatalog.LoadDirectory(Path.Combine(dataDir, "stages"), _config);
+            _stage = _stages[0];
             _map = new GameMap(_config);
             BuildUi();
             ResetToPrep(loadRecommended: true);
@@ -154,15 +163,15 @@ public partial class Main : Control
         brand.Size = new Vector2(42, 42);
         AddChild(brand);
 
-        var kicker = UiKit.MakeLabel("TOWER DEFENSE  /  PIXEL ART SLICE", 10, Palette.Gold);
+        var kicker = UiKit.MakeLabel("TOWER DEFENSE  /  CAMPAIGN SLICE", 10, Palette.Gold);
         kicker.Position = new Vector2(58, 6);
         AddChild(kicker);
         var title = UiKit.MakeLabel("城防纪元", 29, Palette.Hex("F5EFE2"));
         title.Position = new Vector2(58, 20);
         AddChild(title);
-        var subtitle = UiKit.MakeLabel("1-1 初战·右门   ·   以基地为中心，敌人从四向进攻；本关只开放右侧入口", 13, Palette.Hex("B9CBB0"));
-        subtitle.Position = new Vector2(222, 49);
-        AddChild(subtitle);
+        _headerSubtitle = UiKit.MakeLabel(string.Empty, 13, Palette.Hex("B9CBB0"));
+        _headerSubtitle.Position = new Vector2(222, 49);
+        AddChild(_headerSubtitle);
 
         _arena = new ArenaView
         {
@@ -171,6 +180,7 @@ public partial class Main : Control
             Config = _config,
             Map = _map,
             EntryPointName = _stage.EntryPoint,
+            EntryPointNames = _stage.ActiveEntryPoints(),
             DeploymentBudget = _stage.DeploymentBudget,
             Phase = "prep",
             SelectedBlueprintId = _selectedBlueprintId,
@@ -207,14 +217,11 @@ public partial class Main : Control
         column.AddThemeConstantOverride("separation", 7);
         margin.AddChild(column);
 
-        var stageKicker = UiKit.MakeLabel("单人关卡 · 像素外观切片", 11, Palette.Gold);
-        column.AddChild(stageKicker);
-        var stageTitle = UiKit.MakeLabel($"{_stage.Id}  {_stage.Name}", 24, Palette.Navy);
-        column.AddChild(stageTitle);
-        var description = UiKit.MakeLabel(
-            _stage.Description + " 敌人会优先攻击寻敌范围内可达的守军；其次走缺口/绕路；最后才攻击挡路的城墙。",
-            12, Palette.Muted, true);
-        column.AddChild(description);
+        column.AddChild(BuildStageSelector());
+        _stageTitle = UiKit.MakeLabel(string.Empty, 24, Palette.Navy);
+        column.AddChild(_stageTitle);
+        _stageDescription = UiKit.MakeLabel(string.Empty, 12, Palette.Muted, true);
+        column.AddChild(_stageDescription);
 
         // Budget card
         var budgetCard = new PanelContainer();
@@ -362,6 +369,7 @@ public partial class Main : Control
         _battleWaveLabel = AddStatusRow(statusGrid, "波次", "0 / 5", out _);
         _battleEnemiesLabel = AddStatusRow(statusGrid, "敌军", "场上 0 · 已击败 0", out _);
         _battleTimeLabel = AddStatusRow(statusGrid, "用时", "0.00 秒", out _);
+        _battleNextWaveLabel = AddStatusRow(statusGrid, "下波", "—", out _);
 
         _hintLabel = UiKit.MakeLabel(string.Empty, 12, Palette.Teal, true);
         _hintLabel.CustomMinimumSize = new Vector2(0, 30);
@@ -387,10 +395,81 @@ public partial class Main : Control
         tipsColumn.AddChild(UiKit.MakeLabel("战斗  用速度按钮切换 ×1 / ×2 / ×4", 12, Palette.Muted));
 
         _footerNote = UiKit.MakeLabel(
-            "规则：优先攻击可达守军（寻敌 2.0 格）；其次走不远的缺口/绕路（≤1.8×直走距离）；最后才打挡路城墙。",
+            "规则：敌人优先处理可达目标（火把/工兵先拆城墙与器械）；其次走不远的缺口/绕路（≤1.8×直走距离）；最后才打挡路城墙。",
             11, Palette.Muted, true);
         column.AddChild(_footerNote);
+        RefreshStageLabels();
     }
+
+    private HBoxContainer BuildStageSelector()
+    {
+        var row = new HBoxContainer();
+        row.AddThemeConstantOverride("separation", 4);
+        var label = UiKit.MakeLabel("关卡", 12, Palette.Gold);
+        label.CustomMinimumSize = new Vector2(34, 0);
+        row.AddChild(label);
+
+        var group = new ButtonGroup { AllowUnpress = false };
+        foreach (var stage in _stages)
+        {
+            var button = new Button
+            {
+                Text = stage.Id,
+                ToggleMode = true,
+                ButtonGroup = group,
+                TooltipText = stage.Name,
+            };
+            UiKit.ApplyButtonTheme(button, primary: false, fontSize: 12, minHeight: 28);
+            button.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            var id = stage.Id;
+            button.Pressed += () => OnStageButtonPressed(id);
+            row.AddChild(button);
+            _stageButtons[id] = button;
+        }
+        return row;
+    }
+
+    private void OnStageButtonPressed(string stageId)
+    {
+        if (_phase != "prep" || stageId == _stage.Id)
+            return;
+        var stage = _stages.FirstOrDefault(candidate => candidate.Id == stageId);
+        if (stage is null)
+            return;
+        LoadStage(stage, loadRecommended: true);
+    }
+
+    private void LoadStage(StageDef stage, bool loadRecommended)
+    {
+        _stage = stage;
+        _arena.EntryPointName = _stage.EntryPoint;
+        _arena.EntryPointNames = _stage.ActiveEntryPoints();
+        RefreshStageLabels();
+        ResetToPrep(loadRecommended);
+        _arena.QueueRedraw();
+    }
+
+    private void RefreshStageLabels()
+    {
+        _stageTitle.Text = $"{_stage.Id}  {_stage.Name}";
+        _stageDescription.Text = _stage.Description;
+        _headerSubtitle.Text =
+            $"{_stage.Id} {_stage.Name}   ·   入口：{EntryChineseSummary()}   ·   {_stage.Waves.Count} 波";
+        foreach (var pair in _stageButtons)
+            pair.Value.ButtonPressed = pair.Key == _stage.Id;
+    }
+
+    private string EntryChineseSummary() =>
+        string.Join(" / ", _stage.ActiveEntryPoints().Select(EntryChinese));
+
+    private static string EntryChinese(string entry) => entry switch
+    {
+        "right" => "右侧",
+        "left" => "左侧",
+        "top" => "上方",
+        "bottom" => "下方",
+        _ => entry,
+    };
 
     private Label AddStatusRow(GridContainer grid, string key, string initialValue, out Label keyLabel)
     {
@@ -456,11 +535,11 @@ public partial class Main : Control
         var buttons = new HBoxContainer();
         buttons.AddThemeConstantOverride("separation", 12);
         column.AddChild(buttons);
-        var retry = new Button { Text = "再战一次（保留布防）" };
-        UiKit.ApplyButtonTheme(retry, primary: true, fontSize: 14, minHeight: 44);
-        retry.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        retry.Pressed += OnRetryPressed;
-        buttons.AddChild(retry);
+        _resultPrimary = new Button { Text = "再战一次（保留布防）" };
+        UiKit.ApplyButtonTheme(_resultPrimary, primary: true, fontSize: 14, minHeight: 44);
+        _resultPrimary.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        _resultPrimary.Pressed += OnResultPrimaryPressed;
+        buttons.AddChild(_resultPrimary);
         var rebuild = new Button { Text = "重新布防" };
         UiKit.ApplyButtonTheme(rebuild, primary: false, fontSize: 14, minHeight: 44);
         rebuild.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
@@ -498,7 +577,7 @@ public partial class Main : Control
         UpdateBudgetUi();
         UpdateSelectedInfo();
         _hintLabel.Text = loadRecommended
-            ? "已载入推荐布防（208 点）。可右键拆除、左键改造，然后点击“开始战斗”。"
+            ? $"已载入推荐布防（{GetSpent()} / {_stage.DeploymentBudget} 点）。可右键拆除、左键改造，然后点击“开始战斗”。"
             : "左键点击空格放置守军；右键点击已放单位可拆除并返还部署点。";
         UpdateBattleUi();
     }
@@ -532,7 +611,7 @@ public partial class Main : Control
         _arena.SelectedBlueprintId = _selectedBlueprintId;
         UpdateBudgetUi();
         UpdateSelectedInfo();
-        _hintLabel.Text = "已重新载入推荐布防：7 格木墙 + 2 木矛兵 + 2 猎弓台。";
+        _hintLabel.Text = $"已重新载入推荐布防（{GetSpent()} / {_stage.DeploymentBudget} 点）。";
         _arena.QueueRedraw();
     }
 
@@ -630,7 +709,7 @@ public partial class Main : Control
         _arena.Snapshot = _snapshot;
         _arena.QueueRedraw();
         UpdateBattleUi();
-        _hintLabel.Text = "战斗开始：守卫自动索敌；观察敌人优先攻击附近守军、寻找缺口，还是攻击挡路的城墙。";
+        _hintLabel.Text = "战斗开始：守卫自动索敌；火把兵与工兵会优先拆城墙和弓弩台，其他敌人则优先追击附近守军。";
     }
 
     private void CycleSpeed()
@@ -661,8 +740,22 @@ public partial class Main : Control
         _resultTitle.Text = victory ? "守城成功" : "守城失败";
         _resultTitle.AddThemeColorOverride("font_color", victory ? Palette.Teal : Palette.Coral);
         _resultSubtitle.Text = victory
-            ? "敌军全部清除，1-1 通过。右侧门后的防线经受住了考验。"
+            ? $"敌军全部清除，{_stage.Id}「{_stage.Name}」通过。本关的城门防线经受住了考验。"
             : "基地被攻破或超时。试试把墙连得更长、补足弓弩台，或调整城墙位置。";
+
+        StageDef? nextStage = null;
+        for (var i = 0; i + 1 < _stages.Count; i++)
+        {
+            if (_stages[i].Id == _stage.Id)
+            {
+                nextStage = _stages[i + 1];
+                break;
+            }
+        }
+        _pendingNextStageId = victory ? nextStage?.Id : null;
+        _resultPrimary.Text = _pendingNextStageId is not null
+            ? $"下一关：{nextStage!.Id} {nextStage.Name}"
+            : "再战一次（保留布防）";
         if (victory)
         {
             var ratio = snapshot.BaseMaxHp <= 0 ? 0f : (float)snapshot.BaseHp / snapshot.BaseMaxHp;
@@ -686,10 +779,28 @@ public partial class Main : Control
         _overlay.MoveToFront();
     }
 
+    private void OnResultPrimaryPressed()
+    {
+        if (_phase != "result")
+            return;
+        if (_pendingNextStageId is string nextId)
+        {
+            var next = _stages.FirstOrDefault(stage => stage.Id == nextId);
+            if (next is not null)
+            {
+                _pendingNextStageId = null;
+                LoadStage(next, loadRecommended: true);
+                return;
+            }
+        }
+        OnRetryPressed();
+    }
+
     private void OnRetryPressed()
     {
         if (_phase != "result")
             return;
+        _pendingNextStageId = null;
         _overlay.Visible = false;
         _phase = "prep";
         StartBattle();
@@ -699,6 +810,7 @@ public partial class Main : Control
     {
         if (_phase != "result")
             return;
+        _pendingNextStageId = null;
         _overlay.Visible = false;
         ResetToPrep(loadRecommended: false);
         _hintLabel.Text = "已回到布防阶段。可右键拆除或左键调整，再点击“开始战斗”。";
@@ -799,6 +911,7 @@ public partial class Main : Control
             _battleWaveLabel.Text = $"0 / {_stage.Waves.Count}";
             _battleEnemiesLabel.Text = "场上 0 · 已击败 0";
             _battleTimeLabel.Text = "0.00 秒";
+            _battleNextWaveLabel.Text = WavePreview(0);
             return;
         }
 
@@ -812,6 +925,9 @@ public partial class Main : Control
                 : $"{snapshot.WavesStarted} / {snapshot.TotalWaves}";
         _battleEnemiesLabel.Text = $"场上 {snapshot.AliveEnemies} · 已击败 {snapshot.EnemiesKilled}";
         _battleTimeLabel.Text = $"{snapshot.Tick / (double)_config.TickRateHz:0.00} 秒";
+        _battleNextWaveLabel.Text = snapshot.WavesStarted < _stage.Waves.Count
+            ? WavePreview(snapshot.WavesStarted)
+            : "已全部出场";
         _battlePhaseLabel.Text = snapshot.Outcome switch
         {
             BattleOutcome.Victory => "守城成功",
@@ -823,9 +939,20 @@ public partial class Main : Control
             snapshot.Outcome == BattleOutcome.Defeat ? Palette.Coral : Palette.Ink);
     }
 
+    private string WavePreview(int index)
+    {
+        if (index < 0 || index >= _stage.Waves.Count)
+            return "—";
+        var wave = _stage.Waves[index];
+        var name = _config.EnemiesById.TryGetValue(wave.EnemyId, out var enemy) ? enemy.Name : wave.EnemyId;
+        return $"{name} ×{wave.Count} · {EntryChinese(_stage.GetEffectiveEntryPoint(wave))}";
+    }
+
     private void SetPrepControlsEnabled(bool enabled)
     {
         foreach (var button in _blueprintButtons.Values)
+            button.Disabled = !enabled;
+        foreach (var button in _stageButtons.Values)
             button.Disabled = !enabled;
         _recommendButton.Disabled = !enabled;
         _clearButton.Disabled = !enabled;

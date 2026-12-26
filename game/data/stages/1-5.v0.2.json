@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "id": "1-5",
+  "name": "双门夹击",
+  "rulesetId": "solo-baseline-v0.2",
+  "description": "第五关：右侧与上方同时开放入口，各波会从两门交替来袭。盾卫、火把兵和工兵开始混编。",
+  "deploymentBudget": 520,
+  "entryPoint": "right",
+  "firstWaveDelayTicks": 60,
+  "maxDurationTicks": 9600,
+  "waveTrigger": {
+    "nextWaveAliveRatioBp": 2000,
+    "nextWaveMaxDelayTicks": 360
+  },
+  "waves": [
+    { "wave": 1, "enemyId": "raider", "count": 4, "spawnIntervalTicks": 12, "entryPoint": "right" },
+    { "wave": 2, "enemyId": "raider", "count": 4, "spawnIntervalTicks": 12, "entryPoint": "top" },
+    { "wave": 3, "enemyId": "shield", "count": 3, "spawnIntervalTicks": 18, "entryPoint": "right" },
+    { "wave": 4, "enemyId": "torch", "count": 3, "spawnIntervalTicks": 15, "entryPoint": "top" },
+    { "wave": 5, "enemyId": "shield", "count": 3, "spawnIntervalTicks": 18, "entryPoint": "top" },
+    { "wave": 6, "enemyId": "engineer", "count": 3, "spawnIntervalTicks": 15, "entryPoint": "right" }
+  ],
+  "recommendedDefense": [
+    { "blueprintId": "wall_wood", "x": 12, "y": 6 },
+    { "blueprintId": "wall_wood", "x": 12, "y": 7 },
+    { "blueprintId": "wall_wood", "x": 12, "y": 8 },
+    { "blueprintId": "wall_wood", "x": 12, "y": 9 },
+    { "blueprintId": "wall_wood", "x": 12, "y": 10 },
+    { "blueprintId": "spear_stone", "x": 11, "y": 7 },
+    { "blueprintId": "spear_stone", "x": 11, "y": 9 },
+    { "blueprintId": "bow_wood", "x": 10, "y": 7 },
+    { "blueprintId": "bow_wood", "x": 10, "y": 9 },
+    { "blueprintId": "wall_wood", "x": 6, "y": 4 },
+    { "blueprintId": "wall_stone", "x": 7, "y": 4 },
+    { "blueprintId": "wall_stone", "x": 8, "y": 4 },
+    { "blueprintId": "wall_wood", "x": 9, "y": 4 },
+    { "blueprintId": "wall_wood", "x": 10, "y": 4 },
+    { "blueprintId": "spear_wood", "x": 7, "y": 5 },
+    { "blueprintId": "spear_wood", "x": 9, "y": 5 },
+    { "blueprintId": "bow_wood", "x": 7, "y": 6 },
+    { "blueprintId": "bow_wood", "x": 9, "y": 6 }
+  ]
+}

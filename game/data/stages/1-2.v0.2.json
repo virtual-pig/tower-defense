@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "id": "1-2",
+  "name": "盾列压境",
+  "rulesetId": "solo-baseline-v0.2",
+  "description": "第二关：右侧入口，盾卫首次登场。盾卫重甲慢速，用破甲矛兵和集中火力处理。",
+  "deploymentBudget": 260,
+  "entryPoint": "right",
+  "firstWaveDelayTicks": 60,
+  "maxDurationTicks": 9600,
+  "waveTrigger": {
+    "nextWaveAliveRatioBp": 2000,
+    "nextWaveMaxDelayTicks": 360
+  },
+  "waves": [
+    { "wave": 1, "enemyId": "raider", "count": 4, "spawnIntervalTicks": 12 },
+    { "wave": 2, "enemyId": "shield", "count": 2, "spawnIntervalTicks": 18 },
+    { "wave": 3, "enemyId": "raider", "count": 5, "spawnIntervalTicks": 12 },
+    { "wave": 4, "enemyId": "shield", "count": 3, "spawnIntervalTicks": 18 },
+    { "wave": 5, "enemyId": "shield", "count": 4, "spawnIntervalTicks": 18 }
+  ],
+  "recommendedDefense": [
+    { "blueprintId": "wall_wood", "x": 12, "y": 6 },
+    { "blueprintId": "wall_wood", "x": 12, "y": 7 },
+    { "blueprintId": "wall_wood", "x": 12, "y": 8 },
+    { "blueprintId": "wall_wood", "x": 12, "y": 9 },
+    { "blueprintId": "wall_wood", "x": 12, "y": 10 },
+    { "blueprintId": "spear_stone", "x": 11, "y": 7 },
+    { "blueprintId": "spear_stone", "x": 11, "y": 9 },
+    { "blueprintId": "bow_wood", "x": 10, "y": 7 },
+    { "blueprintId": "bow_wood", "x": 10, "y": 9 }
+  ]
+}

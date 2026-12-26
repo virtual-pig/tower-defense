@@ -1,0 +1,803 @@
+using Godot;
+using TowerDefense.Sim.Core;
+
+namespace TowerDefense.Game;
+
+public partial class Main : Control
+{
+    private const float WindowWidth = 1320f;
+    private const float WindowHeight = 880f;
+    private const float BoardSize = ArenaView.BoardPixels;
+
+    private BalanceConfig _config = null!;
+    private StageDef _stage = null!;
+    private GameMap _map = null!;
+    private Font _uiFont = null!;
+
+    private ArenaView _arena = null!;
+    private readonly Dictionary<string, Button> _blueprintButtons = new();
+    private readonly List<Placement> _placements = new();
+    private string _selectedBlueprintId = "wall_wood";
+    private string _phase = "prep";
+    private int _speed = 1;
+    private double _accumulator;
+    private BattleSimulation? _sim;
+    private BattleSnapshot? _snapshot;
+
+    private Label _budgetValue = null!;
+    private Label _budgetRemaining = null!;
+    private ProgressBar _budgetBar = null!;
+    private Label _selectedInfo = null!;
+    private Label _hintLabel = null!;
+    private Label _footerNote = null!;
+    private Label _battleBaseLabel = null!;
+    private Label _battlePhaseLabel = null!;
+    private Label _battleWaveLabel = null!;
+    private Label _battleEnemiesLabel = null!;
+    private Label _battleTimeLabel = null!;
+    private ProgressBar _baseBar = null!;
+    private Button _startButton = null!;
+    private Button _speedButton = null!;
+    private Button _recommendButton = null!;
+    private Button _clearButton = null!;
+
+    private Control _overlay = null!;
+    private Label _resultTitle = null!;
+    private Label _resultStars = null!;
+    private Label _resultSubtitle = null!;
+    private Label _resultStats = null!;
+
+    private static readonly string[] FirstBatchBlueprintOrder =
+    {
+        "wall_wood", "wall_stone",
+        "spear_wood", "spear_stone",
+        "bow_wood", "bow_stone",
+    };
+
+    public override void _Ready()
+    {
+        var systemFont = new SystemFont
+        {
+            FontNames = new[] { "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans SC", "Arial" },
+        };
+        _uiFont = systemFont;
+        Theme = new Theme { DefaultFont = systemFont, DefaultFontSize = 14 };
+
+        try
+        {
+            var dataDir = ProjectSettings.GlobalizePath("res://data");
+            _config = BalanceConfig.Load(Path.Combine(dataDir, "balance.v0.2.json"));
+            _stage = StageDef.Load(Path.Combine(dataDir, "stages", "1-1.v0.2.json"));
+            _stage.Validate(_config);
+            _map = new GameMap(_config);
+            BuildUi();
+            ResetToPrep(loadRecommended: true);
+        }
+        catch (Exception exception)
+        {
+            GD.PushError(exception.ToString());
+            ShowFatalError(exception.Message);
+        }
+    }
+
+    public override void _Process(double delta)
+    {
+        if (_phase != "battle" || _sim is null || _config is null)
+            return;
+
+        var stepDuration = 1.0 / _config.TickRateHz;
+        _accumulator += delta * _speed;
+        var steps = 0;
+        while (_accumulator >= stepDuration && steps < 24 && _sim.Outcome == BattleOutcome.Ongoing)
+        {
+            _sim.Step();
+            _accumulator -= stepDuration;
+            steps++;
+        }
+
+        _snapshot = _sim.GetSnapshot();
+        _arena.Snapshot = _snapshot;
+        _arena.QueueRedraw();
+        UpdateBattleUi();
+
+        if (_sim.Outcome != BattleOutcome.Ongoing)
+            FinishBattle();
+    }
+
+    private void ShowFatalError(string message)
+    {
+        var background = new ColorRect { Color = Palette.Background, Size = new Vector2(WindowWidth, WindowHeight) };
+        AddChild(background);
+        var label = UiKit.MakeLabel("无法加载 1-1 原型数据：\n" + message, 18, Colors.White, true);
+        label.Position = new Vector2(60, 60);
+        label.Size = new Vector2(1200, 300);
+        AddChild(label);
+    }
+
+    // ------------------------------------------------------------------
+    // UI construction
+    // ------------------------------------------------------------------
+    private void BuildUi()
+    {
+        var background = new ColorRect
+        {
+            Color = Palette.Background,
+            Position = Vector2.Zero,
+            Size = new Vector2(WindowWidth, WindowHeight),
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        AddChild(background);
+
+        var headerStripe = new ColorRect
+        {
+            Color = Palette.BackgroundSoft,
+            Position = new Vector2(0, 0),
+            Size = new Vector2(WindowWidth, 92),
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        AddChild(headerStripe);
+        var stripeAccent = new ColorRect
+        {
+            Color = Palette.Gold,
+            Position = new Vector2(32, 91),
+            Size = new Vector2(64, 3),
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        AddChild(stripeAccent);
+
+        var kicker = UiKit.MakeLabel("TOWER DEFENSE  /  CENTER-CITY PROTOTYPE 0.2", 10, Palette.Gold);
+        kicker.Position = new Vector2(34, 16);
+        AddChild(kicker);
+        var title = UiKit.MakeLabel("城防纪元", 29, Palette.Hex("F5EFE2"));
+        title.Position = new Vector2(32, 33);
+        AddChild(title);
+        var subtitle = UiKit.MakeLabel("1-1 初战·右门   ·   以基地为中心，敌人从四向进攻；本关只开放右侧入口", 13, Palette.Hex("AFC3CB"));
+        subtitle.Position = new Vector2(190, 52);
+        AddChild(subtitle);
+
+        _arena = new ArenaView
+        {
+            Position = new Vector2(32, 108),
+            Size = new Vector2(BoardSize, BoardSize),
+            Config = _config,
+            Map = _map,
+            EntryPointName = _stage.EntryPoint,
+            Phase = "prep",
+            SelectedBlueprintId = _selectedBlueprintId,
+            UiFont = _uiFont,
+            PrepPlacements = _placements,
+        };
+        _arena.CellClicked += OnCellClicked;
+        _arena.HoverChanged += OnHoverChanged;
+        AddChild(_arena);
+
+        BuildSidebar();
+        BuildResultOverlay();
+    }
+
+    private void BuildSidebar()
+    {
+        var sidebar = new PanelContainer
+        {
+            Position = new Vector2(806, 28),
+            Size = new Vector2(486, 824),
+        };
+        UiKit.ApplyPanel(sidebar, Palette.Panel, Palette.Line, 18, 1);
+        AddChild(sidebar);
+
+        var margin = new MarginContainer();
+        margin.AddThemeConstantOverride("margin_left", 22);
+        margin.AddThemeConstantOverride("margin_top", 18);
+        margin.AddThemeConstantOverride("margin_right", 22);
+        margin.AddThemeConstantOverride("margin_bottom", 16);
+        sidebar.AddChild(margin);
+
+        var column = new VBoxContainer();
+        column.AddThemeConstantOverride("separation", 8);
+        margin.AddChild(column);
+
+        var stageKicker = UiKit.MakeLabel("单人关卡 · 原型棋盘", 11, Palette.Gold);
+        column.AddChild(stageKicker);
+        var stageTitle = UiKit.MakeLabel($"{_stage.Id}  {_stage.Name}", 24, Palette.Navy);
+        column.AddChild(stageTitle);
+        var description = UiKit.MakeLabel(
+            _stage.Description + " 敌人会优先攻击寻敌范围内可达的守军；其次走缺口/绕路；最后才攻击挡路的城墙。",
+            12, Palette.Muted, true);
+        column.AddChild(description);
+
+        // Budget card
+        var budgetCard = new PanelContainer();
+        UiKit.ApplyPanel(budgetCard, Palette.PanelWhite, Palette.Line, 12, 1);
+        column.AddChild(budgetCard);
+        var budgetMargin = new MarginContainer();
+        SetMargins(budgetMargin, 13, 9, 13, 9);
+        budgetCard.AddChild(budgetMargin);
+        var budgetColumn = new VBoxContainer();
+        budgetColumn.AddThemeConstantOverride("separation", 5);
+        budgetMargin.AddChild(budgetColumn);
+        var budgetRow = new HBoxContainer();
+        budgetColumn.AddChild(budgetRow);
+        budgetRow.AddChild(UiKit.MakeLabel("部署点", 12, Palette.Muted));
+        budgetRow.AddChild(Spacer());
+        _budgetValue = UiKit.MakeLabel("0 / 220", 15, Palette.Navy);
+        budgetRow.AddChild(_budgetValue);
+        _budgetBar = new ProgressBar
+        {
+            MinValue = 0,
+            MaxValue = _stage.DeploymentBudget,
+            Value = 0,
+            ShowPercentage = false,
+            CustomMinimumSize = new Vector2(0, 9),
+        };
+        _budgetBar.AddThemeStyleboxOverride("background", UiKit.Flat(Palette.Hex("E7DFD3"), radius: 5, marginH: 0, marginV: 0));
+        _budgetBar.AddThemeStyleboxOverride("fill", UiKit.Flat(Palette.Teal, radius: 5, marginH: 0, marginV: 0));
+        budgetColumn.AddChild(_budgetBar);
+        _budgetRemaining = UiKit.MakeLabel("剩余 12 部署点", 11, Palette.Muted);
+        budgetColumn.AddChild(_budgetRemaining);
+
+        // Blueprint palette
+        UiKit.AddSectionHeading(column, "选择蓝图");
+        var palette = new GridContainer { Columns = 3 };
+        palette.AddThemeConstantOverride("h_separation", 8);
+        palette.AddThemeConstantOverride("v_separation", 8);
+        column.AddChild(palette);
+        foreach (var id in FirstBatchBlueprintOrder)
+        {
+            if (!_config.Builds.TryGetValue(id, out var def))
+                continue;
+            var button = new Button
+            {
+                Text = $"{def.Name}\n{def.DeploymentCost} 点",
+                ToggleMode = true,
+                ButtonGroup = new ButtonGroup { AllowUnpress = false },
+                CustomMinimumSize = new Vector2(0, 52),
+            };
+            UiKit.ApplyButtonTheme(button, primary: false, fontSize: 13, minHeight: 52);
+            var blueprintId = id;
+            button.Pressed += () => SelectBlueprint(blueprintId);
+            palette.AddChild(button);
+            _blueprintButtons[id] = button;
+        }
+        // Reuse one ButtonGroup so the selection is exclusive.
+        var exclusiveGroup = new ButtonGroup { AllowUnpress = false };
+        foreach (var button in _blueprintButtons.Values)
+        {
+            button.ButtonGroup = exclusiveGroup;
+        }
+
+        _selectedInfo = UiKit.MakeLabel(string.Empty, 12, Palette.Muted, true);
+        _selectedInfo.CustomMinimumSize = new Vector2(0, 48);
+        column.AddChild(_selectedInfo);
+
+        var utilityRow = new HBoxContainer();
+        utilityRow.AddThemeConstantOverride("separation", 8);
+        column.AddChild(utilityRow);
+        _recommendButton = new Button { Text = "推荐布防" };
+        UiKit.ApplyButtonTheme(_recommendButton, primary: false, fontSize: 13, minHeight: 34);
+        _recommendButton.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        _recommendButton.Pressed += OnRecommendPressed;
+        utilityRow.AddChild(_recommendButton);
+        _clearButton = new Button { Text = "清空" };
+        UiKit.ApplyButtonTheme(_clearButton, primary: false, fontSize: 13, minHeight: 34);
+        _clearButton.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        _clearButton.Pressed += OnClearPressed;
+        utilityRow.AddChild(_clearButton);
+
+        _startButton = new Button { Text = "开始战斗" };
+        UiKit.ApplyButtonTheme(_startButton, primary: true, fontSize: 16, minHeight: 44);
+        _startButton.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        _startButton.Pressed += StartBattle;
+        column.AddChild(_startButton);
+
+        // Battle status card
+        var battleCard = new PanelContainer();
+        UiKit.ApplyPanel(battleCard, Palette.PanelWhite, Palette.Line, 12, 1);
+        column.AddChild(battleCard);
+        var battleMargin = new MarginContainer();
+        SetMargins(battleMargin, 13, 8, 13, 9);
+        battleCard.AddChild(battleMargin);
+        var battleColumn = new VBoxContainer();
+        battleColumn.AddThemeConstantOverride("separation", 4);
+        battleMargin.AddChild(battleColumn);
+
+        var battleHeader = new HBoxContainer();
+        battleColumn.AddChild(battleHeader);
+        battleHeader.AddChild(UiKit.MakeLabel("战况", 11, Palette.Gold));
+        battleHeader.AddChild(Spacer());
+        _speedButton = new Button { Text = "速度 ×1" };
+        UiKit.ApplyButtonTheme(_speedButton, primary: false, fontSize: 11, minHeight: 26);
+        _speedButton.CustomMinimumSize = new Vector2(76, 26);
+        _speedButton.Pressed += CycleSpeed;
+        _speedButton.Disabled = true;
+        battleHeader.AddChild(_speedButton);
+
+        var baseRow = new HBoxContainer();
+        battleColumn.AddChild(baseRow);
+        baseRow.AddChild(UiKit.MakeLabel("基地耐久", 12, Palette.Muted));
+        baseRow.AddChild(Spacer());
+        _battleBaseLabel = UiKit.MakeLabel("1000 / 1000", 13, Palette.Navy);
+        baseRow.AddChild(_battleBaseLabel);
+        _baseBar = new ProgressBar
+        {
+            MinValue = 0,
+            MaxValue = _config.Core.MaxHp,
+            Value = _config.Core.MaxHp,
+            ShowPercentage = false,
+            CustomMinimumSize = new Vector2(0, 8),
+        };
+        _baseBar.AddThemeStyleboxOverride("background", UiKit.Flat(Palette.Hex("E7DFD3"), radius: 4, marginH: 0, marginV: 0));
+        _baseBar.AddThemeStyleboxOverride("fill", UiKit.Flat(Palette.Teal, radius: 4, marginH: 0, marginV: 0));
+        battleColumn.AddChild(_baseBar);
+
+        var statusGrid = new GridContainer { Columns = 2 };
+        statusGrid.AddThemeConstantOverride("h_separation", 14);
+        statusGrid.AddThemeConstantOverride("v_separation", 2);
+        battleColumn.AddChild(statusGrid);
+        _battlePhaseLabel = AddStatusRow(statusGrid, "阶段", "准备布防", out _);
+        _battleWaveLabel = AddStatusRow(statusGrid, "波次", "0 / 5", out _);
+        _battleEnemiesLabel = AddStatusRow(statusGrid, "敌军", "场上 0 · 已击败 0", out _);
+        _battleTimeLabel = AddStatusRow(statusGrid, "用时", "0.00 秒", out _);
+
+        _hintLabel = UiKit.MakeLabel(string.Empty, 12, Palette.Teal, true);
+        _hintLabel.CustomMinimumSize = new Vector2(0, 30);
+        column.AddChild(_hintLabel);
+
+        _footerNote = UiKit.MakeLabel(
+            "规则：优先攻击可达守军（寻敌 2.0 格）；其次走不远的缺口/绕路（≤1.8×直走距离）；最后才打挡路城墙。",
+            11, Palette.Muted, true);
+        column.AddChild(_footerNote);
+    }
+
+    private Label AddStatusRow(GridContainer grid, string key, string initialValue, out Label keyLabel)
+    {
+        keyLabel = UiKit.MakeLabel(key, 12, Palette.Muted);
+        var valueLabel = UiKit.MakeLabel(initialValue, 12, Palette.Ink);
+        grid.AddChild(keyLabel);
+        grid.AddChild(valueLabel);
+        return valueLabel;
+    }
+
+    private void BuildResultOverlay()
+    {
+        _overlay = new Control
+        {
+            Position = Vector2.Zero,
+            Size = new Vector2(WindowWidth, WindowHeight),
+            MouseFilter = Control.MouseFilterEnum.Stop,
+            Visible = false,
+        };
+        AddChild(_overlay);
+
+        var dim = new ColorRect
+        {
+            Color = new Color(0.03f, 0.07f, 0.11f, 0.76f),
+            Position = Vector2.Zero,
+            Size = new Vector2(WindowWidth, WindowHeight),
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        _overlay.AddChild(dim);
+
+        var panel = new PanelContainer
+        {
+            Position = new Vector2(335, 222),
+            Size = new Vector2(650, 436),
+        };
+        UiKit.ApplyPanel(panel, Palette.Panel, Palette.Gold, 20, 1);
+        _overlay.AddChild(panel);
+        var margin = new MarginContainer();
+        SetMargins(margin, 30, 24, 30, 22);
+        panel.AddChild(margin);
+        var column = new VBoxContainer();
+        column.AddThemeConstantOverride("separation", 7);
+        margin.AddChild(column);
+
+        var kicker = UiKit.MakeLabel("BATTLE REPORT  /  战斗结算", 11, Palette.Gold);
+        kicker.HorizontalAlignment = HorizontalAlignment.Center;
+        column.AddChild(kicker);
+        _resultTitle = UiKit.MakeLabel("守城成功", 32, Palette.Teal);
+        _resultTitle.HorizontalAlignment = HorizontalAlignment.Center;
+        column.AddChild(_resultTitle);
+        _resultStars = UiKit.MakeLabel("★★★", 22, Palette.Gold);
+        _resultStars.HorizontalAlignment = HorizontalAlignment.Center;
+        column.AddChild(_resultStars);
+        _resultSubtitle = UiKit.MakeLabel(string.Empty, 13, Palette.Muted, true);
+        _resultSubtitle.HorizontalAlignment = HorizontalAlignment.Center;
+        column.AddChild(_resultSubtitle);
+        _resultStats = UiKit.MakeLabel(string.Empty, 14, Palette.Ink, true);
+        _resultStats.HorizontalAlignment = HorizontalAlignment.Center;
+        _resultStats.CustomMinimumSize = new Vector2(0, 126);
+        column.AddChild(_resultStats);
+        var filler = new Control { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
+        column.AddChild(filler);
+        var buttons = new HBoxContainer();
+        buttons.AddThemeConstantOverride("separation", 12);
+        column.AddChild(buttons);
+        var retry = new Button { Text = "再战一次（保留布防）" };
+        UiKit.ApplyButtonTheme(retry, primary: true, fontSize: 14, minHeight: 44);
+        retry.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        retry.Pressed += OnRetryPressed;
+        buttons.AddChild(retry);
+        var rebuild = new Button { Text = "重新布防" };
+        UiKit.ApplyButtonTheme(rebuild, primary: false, fontSize: 14, minHeight: 44);
+        rebuild.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        rebuild.Pressed += OnRebuildPressed;
+        buttons.AddChild(rebuild);
+    }
+
+    // ------------------------------------------------------------------
+    // Preparation flow
+    // ------------------------------------------------------------------
+    private void ResetToPrep(bool loadRecommended)
+    {
+        _overlay.Visible = false;
+        _sim = null;
+        _snapshot = null;
+        _phase = "prep";
+        _speed = 1;
+        _accumulator = 0;
+        _speedButton.Text = "速度 ×1";
+        _speedButton.Disabled = true;
+        _startButton.Disabled = false;
+        _startButton.Text = "开始战斗";
+        if (loadRecommended)
+            LoadRecommendedPlacements();
+        SetPrepControlsEnabled(true);
+        _selectedBlueprintId = "wall_wood";
+        foreach (var pair in _blueprintButtons)
+            pair.Value.ButtonPressed = pair.Key == _selectedBlueprintId;
+
+        _arena.Phase = "prep";
+        _arena.SelectedBlueprintId = _selectedBlueprintId;
+        _arena.PrepPlacements = _placements;
+        _arena.Snapshot = null;
+        _arena.QueueRedraw();
+        UpdateBudgetUi();
+        UpdateSelectedInfo();
+        _hintLabel.Text = loadRecommended
+            ? "已载入推荐布防（208 点）。可右键拆除、左键改造，然后点击“开始战斗”。"
+            : "左键点击空格放置守军；右键点击已放单位可拆除并返还部署点。";
+        UpdateBattleUi();
+    }
+
+    private void LoadRecommendedPlacements()
+    {
+        _placements.Clear();
+        foreach (var placement in _stage.RecommendedDefense)
+            _placements.Add(new Placement { BlueprintId = placement.BlueprintId, X = placement.X, Y = placement.Y });
+    }
+
+    private void SelectBlueprint(string blueprintId)
+    {
+        if (_phase != "prep")
+            return;
+        _selectedBlueprintId = blueprintId;
+        _arena.SelectedBlueprintId = blueprintId;
+        UpdateSelectedInfo();
+        UpdateHintForCell(_arena.HoverCell);
+        _arena.QueueRedraw();
+    }
+
+    private void OnRecommendPressed()
+    {
+        if (_phase != "prep")
+            return;
+        LoadRecommendedPlacements();
+        _selectedBlueprintId = "wall_wood";
+        foreach (var pair in _blueprintButtons)
+            pair.Value.ButtonPressed = pair.Key == _selectedBlueprintId;
+        _arena.SelectedBlueprintId = _selectedBlueprintId;
+        UpdateBudgetUi();
+        UpdateSelectedInfo();
+        _hintLabel.Text = "已重新载入推荐布防：7 格木墙 + 2 木矛兵 + 2 猎弓台。";
+        _arena.QueueRedraw();
+    }
+
+    private void OnClearPressed()
+    {
+        if (_phase != "prep")
+            return;
+        _placements.Clear();
+        UpdateBudgetUi();
+        _hintLabel.Text = "已清空棋盘。试试只放 3 格短墙，再开战观察敌人如何绕路和攻击附近守军。";
+        _arena.QueueRedraw();
+    }
+
+    private void OnCellClicked(GridPos pos, MouseButton button)
+    {
+        if (_phase != "prep" || _map is null)
+            return;
+        var existingIndex = _placements.FindIndex(p => p.X == pos.X && p.Y == pos.Y);
+        if (button == MouseButton.Right)
+        {
+            if (existingIndex >= 0)
+            {
+                _placements.RemoveAt(existingIndex);
+                UpdateBudgetUi();
+                UpdateHintForCell(pos);
+                _arena.QueueRedraw();
+            }
+            return;
+        }
+        if (button != MouseButton.Left)
+            return;
+        if (existingIndex >= 0)
+        {
+            _hintLabel.Text = "这里已经有守军。右键点击可以拆除。";
+            return;
+        }
+        if (!_map.IsBuildable(pos))
+        {
+            _hintLabel.Text = "这里不可建造：基地与最外圈边界格不能放单位。";
+            return;
+        }
+        if (!_config.Builds.TryGetValue(_selectedBlueprintId, out var def))
+            return;
+        var spent = GetSpent();
+        if (spent + def.DeploymentCost > _stage.DeploymentBudget)
+        {
+            _hintLabel.Text = $"部署点不足：{def.Name} 需要 {def.DeploymentCost} 点，当前只剩 {_stage.DeploymentBudget - spent} 点。";
+            return;
+        }
+        _placements.Add(new Placement { BlueprintId = _selectedBlueprintId, X = pos.X, Y = pos.Y });
+        UpdateBudgetUi();
+        UpdateHintForCell(pos);
+        _arena.QueueRedraw();
+    }
+
+    private void OnHoverChanged(GridPos? cell)
+    {
+        if (_phase != "prep")
+            return;
+        UpdateHintForCell(cell);
+        _arena.QueueRedraw();
+    }
+
+    // ------------------------------------------------------------------
+    // Battle flow
+    // ------------------------------------------------------------------
+    private void StartBattle()
+    {
+        if (_phase != "prep" || _config is null || _stage is null)
+            return;
+        try
+        {
+            _sim = new BattleSimulation(_config, _stage, _placements);
+        }
+        catch (Exception exception)
+        {
+            _hintLabel.Text = "无法开始战斗：" + exception.Message;
+            GD.PushWarning(exception.ToString());
+            return;
+        }
+
+        _phase = "battle";
+        _overlay.Visible = false;
+        _accumulator = 0;
+        _speed = 1;
+        _speedButton.Text = "速度 ×1";
+        _speedButton.Disabled = false;
+        _snapshot = _sim.GetSnapshot();
+        SetPrepControlsEnabled(false);
+        _startButton.Disabled = true;
+        _startButton.Text = "战斗进行中…";
+        _arena.Phase = "battle";
+        _arena.SelectedBlueprintId = null;
+        _arena.PrepPlacements = Array.Empty<Placement>();
+        _arena.Snapshot = _snapshot;
+        _arena.QueueRedraw();
+        UpdateBattleUi();
+        _hintLabel.Text = "战斗开始：守卫自动索敌；观察敌人优先攻击附近守军、寻找缺口，还是攻击挡路的城墙。";
+    }
+
+    private void CycleSpeed()
+    {
+        _speed = _speed switch { 1 => 2, 2 => 4, _ => 1 };
+        _speedButton.Text = $"速度 ×{_speed}";
+    }
+
+    private void FinishBattle()
+    {
+        if (_sim is null)
+            return;
+        _phase = "result";
+        _snapshot = _sim.GetSnapshot();
+        _arena.Snapshot = _snapshot;
+        _arena.Phase = "result";
+        _arena.QueueRedraw();
+        _speedButton.Disabled = true;
+        var victory = _snapshot.Outcome == BattleOutcome.Victory;
+        _startButton.Text = victory ? "守城成功" : "守城失败";
+        UpdateBattleUi();
+        ShowResultOverlay(_snapshot);
+    }
+
+    private void ShowResultOverlay(BattleSnapshot snapshot)
+    {
+        var victory = snapshot.Outcome == BattleOutcome.Victory;
+        _resultTitle.Text = victory ? "守城成功" : "守城失败";
+        _resultTitle.AddThemeColorOverride("font_color", victory ? Palette.Teal : Palette.Coral);
+        _resultSubtitle.Text = victory
+            ? "敌军全部清除，1-1 通过。右侧门后的防线经受住了考验。"
+            : "基地被攻破或超时。试试把墙连得更长、补足弓弩台，或调整城墙位置。";
+        if (victory)
+        {
+            var ratio = snapshot.BaseMaxHp <= 0 ? 0f : (float)snapshot.BaseHp / snapshot.BaseMaxHp;
+            var stars = ratio >= 0.8f ? 3 : ratio >= 0.4f ? 2 : 1;
+            _resultStars.Text = new string('★', stars) + new string('☆', 3 - stars);
+            _resultStars.AddThemeColorOverride("font_color", Palette.Gold);
+        }
+        else
+        {
+            _resultStars.Text = "基地已失守";
+            _resultStars.AddThemeColorOverride("font_color", Palette.Coral);
+        }
+
+        _resultStats.Text =
+            $"基地耐久    {snapshot.BaseHp} / {snapshot.BaseMaxHp}\n" +
+            $"用时    {snapshot.Tick / (double)_config.TickRateHz:0.00} 秒\n" +
+            $"击败敌军    {snapshot.EnemiesKilled} / {_stage.Waves.Sum(w => w.Count)}\n" +
+            $"损失城墙    {snapshot.WallsDestroyed}        损失守军    {snapshot.DefendersLost}\n" +
+            $"部署点    {snapshot.DeploymentSpent} / {snapshot.DeploymentBudget}";
+        _overlay.Visible = true;
+        _overlay.MoveToFront();
+    }
+
+    private void OnRetryPressed()
+    {
+        if (_phase != "result")
+            return;
+        _overlay.Visible = false;
+        _phase = "prep";
+        StartBattle();
+    }
+
+    private void OnRebuildPressed()
+    {
+        if (_phase != "result")
+            return;
+        _overlay.Visible = false;
+        ResetToPrep(loadRecommended: false);
+        _hintLabel.Text = "已回到布防阶段。可右键拆除或左键调整，再点击“开始战斗”。";
+    }
+
+    // ------------------------------------------------------------------
+    // UI refresh helpers
+    // ------------------------------------------------------------------
+    private int GetSpent()
+    {
+        var spent = 0;
+        foreach (var placement in _placements)
+        {
+            if (_config.Builds.TryGetValue(placement.BlueprintId, out var def))
+                spent += def.DeploymentCost;
+        }
+        return spent;
+    }
+
+    private void UpdateBudgetUi()
+    {
+        var spent = GetSpent();
+        var remaining = _stage.DeploymentBudget - spent;
+        _budgetValue.Text = $"{spent} / {_stage.DeploymentBudget}";
+        _budgetBar.MaxValue = _stage.DeploymentBudget;
+        _budgetBar.Value = spent;
+        _budgetRemaining.Text = remaining > 0 ? $"剩余 {remaining} 部署点" : "部署点已用尽";
+        _budgetRemaining.AddThemeColorOverride("font_color", remaining > 0 ? Palette.Muted : Palette.Coral);
+    }
+
+    private void UpdateSelectedInfo()
+    {
+        if (!_config.Builds.TryGetValue(_selectedBlueprintId, out var def))
+            return;
+        var fire = def.FireMultiplierBp / 10_000f;
+        switch (def.Kind)
+        {
+            case BuildKind.Wall:
+                _selectedInfo.Text =
+                    $"{def.Name} · {def.DeploymentCost} 部署点 · 耐久 {def.MaxHp} · 护甲 {def.Armor} · 火焰 ×{fire:0.00}\n" +
+                    "单格城墙，阻挡四邻移动；被摧毁后留下可通行缺口。";
+                break;
+            case BuildKind.Spear:
+                _selectedInfo.Text =
+                    $"{def.Name} · {def.DeploymentCost} 部署点 · 耐久 {def.MaxHp} · DPS {def.DamagePerHit * _config.TickRateHz / def.AttackIntervalTicks} · 破甲 {def.ArmorPenBp / 100}% · 射程 {def.RangeMilliCells / 1000f:0.0} 格\n" +
+                    "贴在完好城墙旁可获得“依托”，物理护甲 +20。";
+                break;
+            default:
+                var siege = def.SiegeDamageMultiplierBp > 10_000 ? $" · 对攻城器械 ×{def.SiegeDamageMultiplierBp / 10_000f:0.00}" : string.Empty;
+                _selectedInfo.Text =
+                    $"{def.Name} · {def.DeploymentCost} 部署点 · 耐久 {def.MaxHp} · DPS {def.DamagePerHit * _config.TickRateHz / def.AttackIntervalTicks} · 破甲 {def.ArmorPenBp / 100}% · 射程 {def.RangeMilliCells / 1000f:0.0} 格{siege}\n" +
+                    "固定炮台，占格并阻挡移动；远程攻击暂不判断城墙遮挡。";
+                break;
+        }
+    }
+
+    private void UpdateHintForCell(GridPos? cell)
+    {
+        if (_phase != "prep")
+            return;
+        if (cell is not GridPos pos)
+        {
+            _hintLabel.Text = "左键点击空格放置守军；右键点击已放单位可拆除并返还部署点。";
+            return;
+        }
+        var existing = _placements.FirstOrDefault(p => p.X == pos.X && p.Y == pos.Y);
+        if (existing is not null)
+        {
+            if (_config.Builds.TryGetValue(existing.BlueprintId, out var existingDef))
+                _hintLabel.Text = $"这里已放置「{existingDef.Name}」（{existingDef.DeploymentCost} 部署点）。右键点击可拆除并返还部署点。";
+            return;
+        }
+        if (!_map.IsBuildable(pos))
+        {
+            _hintLabel.Text = pos.X >= _map.BaseXMin && pos.X <= _map.BaseXMax && pos.Y >= _map.BaseYMin && pos.Y <= _map.BaseYMax
+                ? "这里是中心基地，不能建造。"
+                : "这里是最外圈边界格（入口区域），不能建造。";
+            return;
+        }
+        if (_config.Builds.TryGetValue(_selectedBlueprintId, out var def))
+        {
+            var remaining = _stage.DeploymentBudget - GetSpent();
+            _hintLabel.Text = remaining >= def.DeploymentCost
+                ? $"空格：左键放置「{def.Name}」，需要 {def.DeploymentCost} 点（剩余 {remaining}）。"
+                : $"部署点不足：{def.Name} 需要 {def.DeploymentCost} 点，当前只剩 {remaining} 点。";
+        }
+    }
+
+    private void UpdateBattleUi()
+    {
+        var snapshot = _snapshot;
+        if (snapshot is null)
+        {
+            _battleBaseLabel.Text = $"{_config.Core.MaxHp} / {_config.Core.MaxHp}";
+            _baseBar.MaxValue = _config.Core.MaxHp;
+            _baseBar.Value = _config.Core.MaxHp;
+            _battlePhaseLabel.Text = "准备布防";
+            _battleWaveLabel.Text = $"0 / {_stage.Waves.Count}";
+            _battleEnemiesLabel.Text = "场上 0 · 已击败 0";
+            _battleTimeLabel.Text = "0.00 秒";
+            return;
+        }
+
+        _battleBaseLabel.Text = $"{snapshot.BaseHp} / {snapshot.BaseMaxHp}";
+        _baseBar.MaxValue = snapshot.BaseMaxHp;
+        _baseBar.Value = snapshot.BaseHp;
+        _battleWaveLabel.Text = snapshot.Outcome != BattleOutcome.Ongoing
+            ? $"{snapshot.WavesStarted} / {snapshot.TotalWaves}"
+            : snapshot.WavesStarted == 0
+                ? $"等待首波 · 0 / {snapshot.TotalWaves}"
+                : $"{snapshot.WavesStarted} / {snapshot.TotalWaves}";
+        _battleEnemiesLabel.Text = $"场上 {snapshot.AliveEnemies} · 已击败 {snapshot.EnemiesKilled}";
+        _battleTimeLabel.Text = $"{snapshot.Tick / (double)_config.TickRateHz:0.00} 秒";
+        _battlePhaseLabel.Text = snapshot.Outcome switch
+        {
+            BattleOutcome.Victory => "守城成功",
+            BattleOutcome.Defeat => "守城失败",
+            _ => snapshot.WavesStarted == 0 ? "等待首波" : "守城中",
+        };
+        _battlePhaseLabel.AddThemeColorOverride("font_color",
+            snapshot.Outcome == BattleOutcome.Victory ? Palette.Teal :
+            snapshot.Outcome == BattleOutcome.Defeat ? Palette.Coral : Palette.Ink);
+    }
+
+    private void SetPrepControlsEnabled(bool enabled)
+    {
+        foreach (var button in _blueprintButtons.Values)
+            button.Disabled = !enabled;
+        _recommendButton.Disabled = !enabled;
+        _clearButton.Disabled = !enabled;
+    }
+
+    private static void SetMargins(MarginContainer container, int left, int top, int right, int bottom)
+    {
+        container.AddThemeConstantOverride("margin_left", left);
+        container.AddThemeConstantOverride("margin_top", top);
+        container.AddThemeConstantOverride("margin_right", right);
+        container.AddThemeConstantOverride("margin_bottom", bottom);
+    }
+
+    private static Control Spacer() => new()
+    {
+        SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+        MouseFilter = Control.MouseFilterEnum.Ignore,
+    };
+}

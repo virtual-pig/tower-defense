@@ -1,0 +1,12 @@
+# Local portable toolchain (Godot 4.8 .NET + .NET 10 SDK)
+.tools/
+
+# Internal document-build workspace and archived drafts
+_work/
+
+# Build artifacts
+**/bin/
+**/obj/
+game/.godot/
+*.user
+*.suo

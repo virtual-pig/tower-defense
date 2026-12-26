@@ -9,10 +9,6 @@ _work/
 **/obj/
 game/.godot/
 
-# Downloaded third-party pixel packs live only in the local workspace.
-# See tools/prepare_pixel_assets.py and THIRD_PARTY_NOTICES.md.
-game/art/third_party/
-
 # This prototype loads its PNG/font files directly from disk (see PixelArt.cs),
 # so Godot's generated import sidecars are not source files.
 *.import

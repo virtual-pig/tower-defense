@@ -1,6 +1,7 @@
 $ErrorActionPreference = 'Stop'
 
-# Launches the Godot 4.8 .NET prototype using the portable toolchain in .tools.
+# Launches the Godot 4.8 .NET prototype. Uses the portable toolchain in .tools
+# when present, otherwise the system .NET SDK and GODOT_BIN (or a portable copy).
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $dotnetRoot = Join-Path $root '.tools\dotnet'
 $dotnet = Join-Path $dotnetRoot 'dotnet.exe'
@@ -8,10 +9,20 @@ $godot = Join-Path $root '.tools\godot\Godot_v4.8-stable_mono_win64\Godot_v4.8-s
 $gamePath = Join-Path $root 'game'
 
 if (-not (Test-Path -LiteralPath $dotnet)) {
-    throw "Local .NET SDK not found at $dotnet. Keep the .tools directory next to this script."
+    $dotnetCommand = Get-Command dotnet -ErrorAction SilentlyContinue
+    if (-not $dotnetCommand) {
+        throw "No .NET SDK found. Keep the portable .tools folder, or install .NET 10 SDK and rerun. See README."
+    }
+    $dotnet = $dotnetCommand.Source
+    $dotnetRoot = Split-Path -Parent $dotnet
 }
 if (-not (Test-Path -LiteralPath $godot)) {
-    throw "Godot 4.8 .NET not found at $godot. Keep the .tools directory next to this script."
+    if ($env:GODOT_BIN -and (Test-Path -LiteralPath $env:GODOT_BIN)) {
+        $godot = $env:GODOT_BIN
+    }
+    else {
+        throw "Godot 4.8 .NET was not found. Keep the portable .tools folder, or install Godot 4.8 .NET and set GODOT_BIN to its executable. See README."
+    }
 }
 
 $env:DOTNET_ROOT = $dotnetRoot

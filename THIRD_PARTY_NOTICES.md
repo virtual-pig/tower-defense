@@ -1,51 +1,62 @@
 # 第三方素材与字体说明
 
-## CraftPix 免费素材包（仅本地使用）
+## RPG Pixel Pack（CC0 1.0，运行时像素素材）
 
-本项目的 1-1 至 1-6 像素风外观使用了下面三套 **CraftPix 免费素材包** 中的部分
-PNG 帧图。为了遵守 CraftPix 的免费素材许可，**原始 PNG / PSD 与从它们裁剪
-出来的运行时素材都不提交到公开仓库**，只保存在本地工作区（`game/art/third_party/`
-与 `_work/` 均已被 `.gitignore` 忽略）。
+本项目的 1-1 至 1-6 像素画面来自同一套 **RPG Pixel Pack**：
 
-| 素材包 | 页面 | 本项目用途 |
-|---|---|---|
-| Free Medieval Fortress Top-Down Pixel Minigame Kit | https://craftpix.net/freebies/free-medieval-fortress-top-down-pixel-minigame-kit/ | 草地/土路/石地、城堡主楼、石墙、木栅栏、树木、岩石、木桶、木箱、花、火把 |
-| Free Archer Towers Pixel Art for Tower Defense | https://craftpix.net/freebies/free-archer-towers-pixel-art-for-tower-defense/ | 猎弓台/强弩台塔身与塔上的弓手动画 |
-| Free Field Enemies Pixel Art for Tower Defense | https://craftpix.net/freebies/free-field-enemies-pixel-art-for-tower-defense/ | 掠袭者/盾卫/火把兵/工兵共用的绿色哥布林基础帧（站立、行走、攻击） |
+- 作者：Jaineil Ran（JaKing）
+- 来源：<https://github.com/JaiGod/rpg-pixel-pack>
+- 采用版本：`7f7c682`
+- 许可：图片与动画素材为 **CC0 1.0 Universal（公有领域）**；上游的 Godot 示例源码为 MIT。本项目只取用了图片素材，没有复制上游的 Godot 工程代码。
+- 上游声明与完整 CC0 文本：
+  [`LICENSE-rpg-pixel-pack.txt`](game/art/cc0/LICENSE-rpg-pixel-pack.txt)、
+  [`LICENSE-CC0-1.0.txt`](game/art/cc0/LICENSE-CC0-1.0.txt)
 
-许可说明页面：https://craftpix.net/file-licenses/
+CC0 允许复制、修改、分发和商用，不要求署名。本项目仍然保留来源说明，方便以后核对和更新。
 
-使用边界（以 CraftPix 当前许可页面为准）：
+### 仓库里实际使用的素材
 
-- 允许在个人与商业游戏中使用的通用免费许可；可以修改并随游戏发布；
-- 不强制署名；
-- 不得把素材源文件本身再分发、转售或打包给其他人；
-- 不得用于素材包许可中禁止的其他用途。
+运行时图片位于 [`game/art/cc0/pixel_art/`](game/art/cc0/pixel_art/)，共 61 张 PNG，**已随 Git 提交**，因此新克隆的仓库无需下载素材包或运行生成脚本就能显示完整像素画面。对应关系见同目录的 [`SOURCES.txt`](game/art/cc0/pixel_art/SOURCES.txt)：
 
-本仓库只包含代码、我方原创像素图标/水晶、字体和游戏截图。截图包含上述
-第三方素材的游戏内派生画面，用于展示本项目；原始素材请从上面的官方页面
-自行下载。
+| 游戏用途 | RPG Pixel Pack 来源 |
+|---|---|
+| 草地、土路、石板地 | `environments/tilesets/forest.png`、`castle.png` |
+| 基地城堡与主楼 | `buildings/castles/castle_royal.png` |
+| 木栅栏、石墙、岩石 | `village.png`、`castle.png` 的 32px 地块；去掉草地底色后裁切使用 |
+| 树木、水井、木桶、木箱 | `environments/props` 与 `furniture` |
+| 猎弓台 / 强弩台 | `buildings/wizard_towers/tower_druid.png`、`tower_arcane.png` |
+| 弓手 | `characters/presets/ranger/ranger_woodland_male.png` |
+| 木矛兵 / 石矛兵 | 用 `characters/layers/male` 里的身体、腿、衣甲、头发、长矛与盾牌图层拼装 |
+| 掠袭者 / 盾卫 / 火把兵 / 工兵 | `goblin_grunt`、`orc_warrior`、`goblin_shaman`、`goblin_bomber` |
+| 火把、营火 | `animations/torches/torch_stand.png`、`animations/fire/campfire.png` |
+| 花与地面装饰 | `environments/tilesets/forest.png` 的装饰草地格 |
+| 蓝图图标 | 由上述木栅栏、石墙、矛兵、塔身图片缩放生成 |
 
-### 本地准备流程
+本项目只做了美术资源层面的加工：裁切图块、去掉图块底色、拼装角色分层、给头发图层换棕色、按游戏现有帧尺寸做最近邻缩放、裁切动画行。没有修改上游许可或引入其他美术包的素材。
 
-1. 从上述三个页面下载免费包并解压到 `_work/asset_research/extracted/`；
-2. 安装 Python 3 和 Pillow（`python -m pip install Pillow`）；
+### 重新生成（可选）
+
+仓库已经带有运行时图片，**正常游戏和构建不需要这一步**。只有想替换、调整或重新生成素材时，才需要 Python 3 和 Pillow：
+
+1. 下载并解压上游素材包，例如解压到 `_work/cc0_research/rpg_pixel_pack/`；
+2. 安装 Pillow：`python -m pip install Pillow`；
 3. 在项目根目录运行：
 
    ```powershell
-   python tools\prepare_pixel_assets.py
+   python tools\prepare_cc0_assets.py
    ```
 
-   脚本会从本地素材包中裁出 43 张运行时 PNG，写入被忽略的
-   `game/art/third_party/pixel_art/`。也可以用 `--source` 指向其他解压目录。
-4. 启动游戏。素材缺失时 `PixelArt.cs` 会自动回退到仓库里原有的矢量棋盘和单位，
-   不会导致游戏无法运行。
+   脚本会自动在默认目录中找到带 `pack_manifest.json` 的解压文件夹，重新生成
+   `game/art/cc0/pixel_art/` 下的全部 PNG 与 `SOURCES.txt`，并同步上游许可文本。
+   也可以用 `--source` 指向其他解压目录或它的上级目录。
+
+如果以后移除了运行时图片，`PixelArt.cs` 会回退到仓库里的矢量棋盘和单位；逻辑与测试不依赖这些图片。
 
 ## 字体
 
 **Fusion Pixel 12px Proportional SC**（TakWolf）
 
-- 仓库：https://github.com/TakWolf/fusion-pixel-font
+- 仓库：<https://github.com/TakWolf/fusion-pixel-font>
 - 分发来源：Fontsource npm 包 `@fontsource/fusion-pixel-12px-proportional-sc`
   6.0.0 的 Latin 与 CJK subset WOFF2；
 - 许可：SIL Open Font License 1.1，完整文本见

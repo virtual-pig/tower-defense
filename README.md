@@ -2,6 +2,8 @@
 
 当前完成到 **里程碑 3：1-1 至 1-6 六关战役与像素风外观**。六关都有独立入口、部署点预算、波次、推荐布防和通关路径；1-2 开始出现盾卫，1-3 是下方入口与火把兵，1-4 是左侧入口与工兵，1-5、1-6 开启双入口。战斗规则仍在引擎无关的 `Sim.Core` 中，Godot 只负责显示和输入。
 
+1-1 至 1-6 的全部地形、建筑、塔、守军、敌人和道具都来自同一个 **CC0 素材包 RPG Pixel Pack**，并已随仓库提交。克隆仓库后不需要再下载素材或运行任何 Python 脚本，安装 .NET 10 SDK 与 Godot 4.8 .NET 即可运行完整像素画面。
+
 ![像素风布防界面](screenshots/01_prep.png)
 
 ## 立即运行
@@ -12,7 +14,7 @@
 .\run_game.cmd
 ```
 
-脚本会先用项目内的便携 .NET 10 SDK 编译，再启动 Godot 4.8 .NET 版。窗口为 1400×944 的无边框像素风界面。
+脚本会优先用项目内便携的 .NET 10 SDK 编译，再启动 Godot 4.8 .NET 版；如果没有 `.tools/`，则使用系统安装的 .NET SDK，并用环境变量 `GODOT_BIN` 指向 Godot 4.8 .NET 可执行文件。窗口为 1400×944 的无边框像素风界面。
 
 其他入口：
 
@@ -25,26 +27,23 @@
 | `run_headless.cmd --all-stages` | 依次跑六关推荐布防并输出汇总 |
 | `run_headless.cmd --all-stages --repeats 1000` | 六关推荐布防各跑 1000 次确定性回归 |
 
-> 便携工具链位于 `.tools/`（.NET SDK 10.0.405、Godot 4.8.stable.mono）。如果使用自己的 Godot 4.8 .NET 和 .NET 10 SDK，也可以在 `game/` 目录用 Godot 打开项目；`run_game.ps1` 等脚本会优先使用 `.tools/`。`.tools/` 和 `_work/` 都不进入 Git 版本控制；把工程复制到另一台机器运行脚本时，需要一起复制 `.tools/`，或改用自己安装的 Godot/.NET。
+> 便携工具链位于 `.tools/`（.NET SDK 10.0.405、Godot 4.8.stable.mono），不进入 Git 版本控制。新克隆的公开仓库已经包含全部代码、配置、字体和 CC0 像素素材，只缺运行工具的安装。可以任选一种方式：
+>
+> - 把本机的 `.tools/` 复制到克隆目录，直接运行 `run_game.cmd`；
+> - 自己安装 .NET 10 SDK 与 Godot 4.8 .NET，设置 `$env:GODOT_BIN = "C:\path\to\Godot_v4.8-stable_mono_win64.exe"` 后运行 `run_game.cmd`；也可以在 `game/` 目录用 Godot 打开项目。
+>
+> `run_tests.ps1` 和 `run_headless.ps1` 同样优先用 `.tools/`，没有时会用系统的 `dotnet`。
 
-### 像素素材说明（公开仓库与本地工作区）
+### 像素素材说明（全部随仓库分发）
 
-三套 CraftPix 免费素材包已下载在本地 `_work/asset_research/`，并裁剪到了被忽略的 `game/art/third_party/pixel_art/`，所以**当前这台机器上的工作区打开就是像素风**。但 CraftPix 免费许可不允许再分发素材源文件，因此这些 PNG 不会提交到公开仓库。
+1-1 至 1-6 的运行时像素素材全部来自同一套 [**RPG Pixel Pack**](https://github.com/JaiGod/rpg-pixel-pack)（作者 Jaineil Ran / JaKing，采用版本 `7f7c682`）。上游的图片与动画素材以 **CC0 1.0 Universal（公有领域）** 发布，本项目只取用了图片素材，没有复制上游的 Godot 工程代码。
 
-**只克隆公开仓库时的表现：** 游戏会自动回退到原来的矢量棋盘和单位（字体、侧栏、窗口、关卡选择仍正常），逻辑和测试照常运行。要恢复像素风，按 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 的「本地准备流程」：
+- **61 张运行时 PNG 已提交在 [`game/art/cc0/pixel_art/`](game/art/cc0/pixel_art/)**，包括 6 个关卡共用的草地、土路、石板地、城堡、塔、栅栏/砖墙、2 档矛兵、弓手和 4 类敌人。克隆仓库后无需下载素材包，也无需运行 Python 脚本。
+- 来源、每张图的用途和上游文件对应关系见 [`game/art/cc0/pixel_art/SOURCES.txt`](game/art/cc0/pixel_art/SOURCES.txt)；完整许可见 [`game/art/cc0/`](game/art/cc0/) 下的两份 `LICENSE-*.txt`。
+- 所有地图、建筑、塔、士兵、敌人、道具都出自这一个素材包；项目自己只保留原创的蓝色水晶和 3 个 UI 图标（由 `tools/generate_original_art.py` 生成），以及 Fusion Pixel 字体（OFL 1.1）。
+- 只在需要修改像素素材时，才要下载上游包并运行 `python tools\prepare_cc0_assets.py`（需要 Python 3 与 Pillow）。这会从同一个包重新生成运行时图片、来源说明和许可副本；正常游戏与构建不需要它。具体步骤见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
-1. 从三个官方页面下载免费包，解压到 `_work/asset_research/extracted/`（或任意目录）；
-2. 安装 Python 3 与 Pillow：`python -m pip install Pillow`；
-3. 在项目根目录执行：
-
-   ```powershell
-   python tools\prepare_pixel_assets.py
-   ```
-
-   默认会从 `_work/asset_research/extracted/` 裁出 43 张运行时 PNG；使用 `--source` 可以指定其他解压目录。
-4. 重新运行 `run_game.cmd`。
-
-项目自身原创的水晶与 UI 图标由 `tools/generate_original_art.py` 生成，已经随仓库提交；字体也已随仓库提交。素材来源、字体 OFL 文本和授权边界见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+如果手动移除了 `game/art/cc0/pixel_art/`，游戏会自动回退到仓库里的矢量棋盘和单位，逻辑与测试仍能运行；重新放回这些文件即可恢复像素画面。
 
 ## 六关战役
 
@@ -88,32 +87,32 @@
 - 右侧栏顶部增加 **1-1 至 1-6 关卡切换**；切换后自动载入该关推荐布防，预算、波次、入口和标题同步更新。
 - 战斗状态卡增加“下波”行，显示下一波的敌人、数量、入口；等待首波时显示首波预告。
 - 结算时，如果后面还有关卡，主按钮会变为“下一关：1-x 关名”，点击直接进入下一关推荐布防；最终关或失败时仍是“再战一次（保留布防）”。
-- 火把兵、工兵、盾卫虽然是同一套哥布林帧图，但通过冷色/橙色/黄绿色调、不同体量以及火把、盾牌、锤子配件区分；盾卫、火把兵、工兵的名字和效果也会出现在“下波”提示中。
+- 四类敌人使用同一 CC0 包里的不同角色：掠袭者是哥布林步兵，盾卫是持圆盾的兽人战士，火把兵是红袍哥布林萨满，工兵是戴护目镜的炸弹哥布林。它们不再共用一张绿色哥布林帧图，也不再靠染色或叠加手绘配件来区分；名字和效果会出现在“下波”提示中。
 - 火把兵的远程攻击使用独立火焰弹道；工兵、盾卫仍用近战斩击。
 - 地图会按本关实际入口绘制土路、路面阴影和入口箭头；双门关会同时出现两条土路。
-- 像素素材只通过 `PixelArt.cs` 读取本地 PNG，不依赖 Godot 资源导入；缺少素材时自动回退到矢量画面。
+- 像素素材由 `PixelArt.cs` 直接读取仓库内的 PNG，不依赖 Godot 资源导入；缺少素材时自动回退到矢量画面。
 
 主要新增/修改文件：
 
 - [`src/TowerDefense.Sim.Core/StageCatalog.cs`](src/TowerDefense.Sim.Core/StageCatalog.cs)：扫描并校验 `config/stages/*.json`；
 - [`src/TowerDefense.Sim.Core/BattleSimulation.cs`](src/TowerDefense.Sim.Core/BattleSimulation.cs)：分波入口生成、`primaryTargets` 优先目标；
 - [`src/TowerDefense.Sim.Tests/CampaignTests.cs`](src/TowerDefense.Sim.Tests/CampaignTests.cs)：六关加载、推荐布防、双门、分波入口与火把/工兵目标测试；
-- [`game/scripts/ArenaView.Pixel.cs`](game/scripts/ArenaView.Pixel.cs)：多入口土路、入口标签、新敌人配色/配件、火焰弹道；
+- [`game/scripts/ArenaView.Pixel.cs`](game/scripts/ArenaView.Pixel.cs)：多入口土路、入口标签、CC0 角色与敌人、火焰弹道；
 - [`game/scripts/Main.cs`](game/scripts/Main.cs)：关卡切换、动态关卡标题、下波提示、下一关按钮；
 - `config/stages/1-2.v0.2.json` 至 `config/stages/1-6.v0.2.json`：六关数据。
 
 ## 像素风外观怎么做的
 
-这次保留 1-1 已有的像素风外观，并把它扩展到六个关卡：
+六关的像素风外观统一使用一个素材包：
 
-- **地图**：16px 草地、土路、石地像素材铺成 17×17 的 48px 棋盘；5×5 基地庭院、土路、树木、岩石、木桶和花随关卡入口变化，布防时才显示浅网格。
-- **基地**：CraftPix 要塞主楼 + 项目自绘蓝色水晶核心，带浮动、符文圈、呼吸光晕和火把动画。
-- **守军**：木栅栏、砖墙、木/石矛兵、猎弓/强弩台和塔上弓手；依托时显示盾牌徽记。
-- **敌人**：绿色哥布林基础帧；盾卫用冷色放大并带盾牌配件，火把兵用暖色并带火焰，工兵用黄绿色并带锤子。
+- **地图**：RPG Pixel Pack 的 32px 森林草地、土路和城堡石板地铺成 17×17 棋盘（每格 44px）；5×5 基地庭院、按入口生成的土路、树木、水井、岩石、木桶、木箱和花随关卡变化，布防时才显示浅网格。
+- **基地**：同一包的皇家城堡主楼（192×192）+ 项目自绘蓝色水晶核心，带浮动、符文圈、呼吸光晕和火把动画。
+- **守军**：木栅栏、城堡砖墙、用包内身体/衣甲/长矛/盾牌图层拼装的木矛兵与石矛兵、德鲁伊塔与奥术塔，以及站在塔顶的森林游侠弓手；依托时显示盾牌徽记。
+- **敌人**：持圆盾的兽人战士（盾卫）、红袍哥布林萨满（火把兵）、戴护目镜的炸弹哥布林（工兵）和基础哥布林步兵（掠袭者），全部使用各自的方向行走/攻击帧。
 - **战斗反馈**：箭矢、斩击、火焰弹道、伤害数字、血条、受击闪白、墙体裂纹、死亡粒子。
 - **界面**：Fusion Pixel 中文字体、羊皮纸/木框/黄铜配色、方角面板、素材图标蓝图栏与操作提示卡；关卡行、下一关按钮和“下波”提示也沿用同一套样式。
 
-核心战斗数值、兵种数值和 1-1 的推荐布防没有改动；`1-1` 的 Headless 结果与哈希保持之前一致。
+核心战斗数值、兵种数值和 1-1 的推荐布防没有改动；`1-1` 的 Headless 结果与哈希保持之前一致。本次换素材只改显示层、素材文件和说明文档。
 
 ## 怎么玩
 
@@ -168,11 +167,11 @@ run_headless.cmd --all-stages --repeats 1000
 
 - 1-1 正常显示，关卡行 1-1 至 1-6 可切换；切换后标题、入口、预算、推荐布防、下波预告同步更新；
 - 1-3、1-5、1-6 的底部/左侧/上方/右侧道路和入口标签按实际入口显示；双门关同时显示两条土路；
-- 1-2 实际战斗中出现放大的冷色盾卫（带盾牌徽记），并在状态栏出现“下波 盾卫 ×4 · 右侧”；
+- 1-2 实际战斗中出现了持圆盾的兽人盾卫；1-3 出现红袍哥布林萨满与火焰弹道；1-4 出现戴护目镜的炸弹哥布林；状态栏的“下波”行同步显示兵种、数量和入口；
 - 1-2 胜利结算出现“下一关：1-3 南门火把”，点击后直接载入 1-3 推荐布防；
 - 1-2、1-3、1-4、1-5、1-6 都在窗口内完整跑到 3★ 结算；1-6 是最终关，按钮回到“再战一次（保留布防）”；
 - 1-2 → 1-3、1-4 → 1-5 的“下一关”按钮可直接载入下一关推荐布防；×2 / ×4 倍速正常；
-- 临时移走第三方运行时素材后，1-1、1-5 仍可退回矢量棋盘并正常切换关卡、显示字体与侧栏。
+- 临时移走 `game/art/cc0/pixel_art/` 后，1-1、1-5 仍可退回矢量棋盘并正常切换关卡、显示字体与侧栏。
 
 验收截图：
 
@@ -200,6 +199,7 @@ run_headless.cmd --all-stages --repeats 1000
 - 四邻相邻的完好城墙为矛兵提供 +20 物理护甲（依托）；
 - 布防 / 清空 / 右键拆除 / 推荐布防 / 1×2×4 速度 / 结算 / 再战 / 重新布防；
 - 六关像素风外观：像素字体、关卡行、素材图标蓝图栏、像素材质棋盘、精灵动画、血条、伤害数字、箭矢/火焰弹道与命中反馈；
+- 同一 CC0 素材包生成并提交的 61 张运行时 PNG、来源说明和完整 CC0 许可文本；
 - `Sim.Core` 无 Godot 依赖，可被 Headless 和未来 AI 训练环境直接引用。
 
 ### 尚未实现（下一批）
@@ -228,18 +228,19 @@ game/
   scripts/Main.cs               # 布防/战斗状态机、关卡切换、侧栏、结算层
   scripts/ArenaView.cs          # 矢量回退与共用输入/悬停/多入口标记
   scripts/ArenaView.Pixel.cs    # 像素棋盘、精灵动画、血条、弹道、粒子
-  scripts/PixelArt.cs           # 本地 PNG / WOFF2 加载与回退
+  scripts/PixelArt.cs           # 仓库内 PNG / WOFF2 加载与回退
   scripts/BackdropView.cs       # 深色像素草地背景
   scripts/UiKit.cs              # 像素主题色、字体尺寸吸附、面板与按钮
   fonts/                        # Fusion Pixel 的 Latin + CJK WOFF2 与 OFL
   art/original/                 # 已提交的原创水晶与图标
-  art/third_party/              # 本地运行时像素素材（git 忽略）
+  art/cc0/pixel_art/            # 61 张已提交的 CC0 运行时像素素材与 SOURCES.txt
+  art/cc0/LICENSE-*.txt         # 上游许可与 CC0 1.0 完整文本
   data/                         # Godot 运行用的配置副本
 config/
   balance.v0.2.json             # 数值基线
   stages/1-1.v0.2.json ... 1-6.v0.2.json
 tools/
-  prepare_pixel_assets.py       # 从本地素材包裁出运行时 PNG
+  prepare_cc0_assets.py         # 可选：从 RPG Pixel Pack 重新生成运行时 PNG 与来源说明
   generate_original_art.py      # 生成原创水晶与图标
 THIRD_PARTY_NOTICES.md          # 素材来源、授权与准备步骤
 个人版数值基线_v0.2.md
@@ -251,6 +252,6 @@ run_game.cmd / run_tests.cmd / run_headless.cmd
 ## 已知说明
 
 - 本机 Godot 4.8 的 `--headless --import` 会触发引擎的回调崩溃（`Object was deleted while awaiting a callback`）；当前 `run_game.cmd` 使用正常窗口启动，不受影响，`.NET` 测试与 Headless 仿真走独立进程，完全可用。显示层不依赖 Godot 的资源导入：PNG 和 WOFF2 由 `PixelArt.cs` 直接从磁盘读取，`*.import` 已忽略。
-- 公开仓库不包含 CraftPix 原始素材与运行时裁剪件；只克隆仓库时会自动显示矢量回退。像素风截图仅用于展示已完成的外观试作。
+- 运行时像素素材已全部随仓库提交（CC0）；克隆后无需下载素材包或运行预处理脚本。若手动移除 `game/art/cc0/pixel_art/`，游戏仍会自动回退到矢量画面。素材来源与许可见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 - 六关的预算与波次是首版可玩数值，不代表最终平衡；后续可以只改 `config/stages` 与 `balance.v0.2.json` 并重新跑 `run_tests.cmd` 和 `run_headless.cmd --all-stages`。
 - 当前没有存档：关闭窗口即结束本局，重新打开回到 1-1 推荐布防。

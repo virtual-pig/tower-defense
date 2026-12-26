@@ -72,11 +72,11 @@ public partial class ArenaView
 
     private static readonly (int X, int Y, string Texture, float Scale)[] PixelTrees =
     {
-        (0, 0, "tree_broad", 1.5f), (0, 1, "tree_small", 1.5f), (1, 0, "tree_pine", 1.5f),
-        (15, 0, "tree_round", 1.5f), (16, 0, "tree_pine", 1.5f), (16, 1, "tree_small", 1.5f),
-        (0, 15, "tree_broad", 1.5f), (1, 16, "tree_pine", 1.5f), (0, 16, "tree_round", 1.5f),
-        (16, 15, "tree_pine", 1.5f), (16, 16, "tree_broad", 1.5f), (15, 16, "tree_small", 1.5f),
-        (1, 15, "tree_small", 1.5f), (14, 16, "tree_round", 1.5f),
+        (0, 0, "tree_broad", 1.0f), (0, 1, "tree_small", 1.25f), (1, 0, "tree_pine", 1.2f),
+        (15, 0, "tree_round", 1.0f), (16, 0, "tree_pine", 1.2f), (16, 1, "tree_small", 1.25f),
+        (0, 15, "tree_broad", 1.0f), (1, 16, "tree_pine", 1.2f), (0, 16, "tree_round", 1.0f),
+        (16, 15, "tree_pine", 1.2f), (16, 16, "tree_broad", 1.0f), (15, 16, "tree_small", 1.25f),
+        (1, 15, "tree_small", 1.25f), (14, 16, "tree_round", 1.0f),
     };
 
     private static readonly (int X, int Y)[] PixelRocks =
@@ -337,7 +337,7 @@ public partial class ArenaView
     {
         var from = new Vector2(
             (defender.X + 0.5f) * CellSize,
-            (defender.Y + 1) * CellSize - (defender.Kind == BuildKind.Archer ? 48f : 28f));
+            (defender.Y + 1) * CellSize - (defender.Kind == BuildKind.Archer ? 96f : 28f));
         var to = PixelEnemyCenter(target) + new Vector2(0, -4);
 
         if (defender.Kind == BuildKind.Archer)
@@ -676,8 +676,9 @@ public partial class ArenaView
             var texture = PixelArt!.Get("flowers");
             if (texture is null)
                 continue;
-            var center = new Vector2((flower.X + 0.5f) * CellSize, (flower.Y + 0.5f) * CellSize + 8f);
-            DrawTextureRect(texture, new Rect2(center.X - 35f, center.Y - 10f, 70f, 18f), false);
+            // The CC0 atlas supplies a complete decorated grass tile. Draw it
+            // over the same cell instead of stretching it into a thin strip.
+            DrawTextureRect(texture, new Rect2(flower.X * CellSize, flower.Y * CellSize, CellSize, CellSize), false);
         }
 
         foreach (var barrel in PixelBarrels)
@@ -815,15 +816,15 @@ public partial class ArenaView
 
         var keep = PixelArt.Get("keep");
         if (keep is not null)
-            DrawPixelTexture(keep, center.X, baseBottom + 18f, 96f, 168f);
+            DrawPixelTexture(keep, center.X, baseBottom + 6f, 200f, 200f);
 
         // Two little torches on the keep corners (4-frame sheet).
         var torch = PixelArt.Get("torch");
         if (torch is not null)
         {
             var torchFrame = (int)(_pixelClock * 8f) & 3;
-            DrawPixelSheetFrame(torch, torchFrame, 16, new Rect2(baseRect.Position.X + 9f, baseRect.Position.Y + 92f, 28f, 28f));
-            DrawPixelSheetFrame(torch, torchFrame, 16, new Rect2(baseRect.End.X - 37f, baseRect.Position.Y + 92f, 28f, 28f));
+            DrawPixelSheetFrame(torch, torchFrame, 32, new Rect2(center.X - 53f, baseRect.Position.Y + 143f, 30f, 30f));
+            DrawPixelSheetFrame(torch, torchFrame, 32, new Rect2(center.X + 23f, baseRect.Position.Y + 143f, 30f, 30f));
         }
 
         var crystal = PixelArt.Crystal;
@@ -954,9 +955,10 @@ public partial class ArenaView
             DrawPixelShadow(new Vector2(center.X + 2f, bottom + 3f), 20f, 6f, 0.38f);
             if (fence is not null)
             {
-                DrawPixelTexture(fence, center.X, bottom + 2f, 36f, 52f);
+                var fenceHeight = 42f * fence.GetHeight() / fence.GetWidth();
+                DrawPixelTexture(fence, center.X, bottom + 2f, 42f, fenceHeight);
                 if (flash)
-                    DrawPixelTexture(PixelArt.GetWhite("fence") ?? fence, center.X, bottom + 2f, 36f, 52f, new Color(1, 1, 1, 0.62f));
+                    DrawPixelTexture(PixelArt.GetWhite("fence") ?? fence, center.X, bottom + 2f, 42f, fenceHeight, new Color(1, 1, 1, 0.62f));
             }
         }
 
@@ -1042,10 +1044,10 @@ public partial class ArenaView
         var tower = PixelArt!.Get(towerName);
         if (tower is not null)
         {
-            var frames = Math.Max(1, tower.GetWidth() / 70);
+            var frames = Math.Max(1, tower.GetWidth() / 64);
             var frame = (int)(_pixelClock * 5f + Math.Abs(defenderId)) % frames;
-            var rect = new Rect2(center.X - 35f, bottom - 130f, 70f, 130f);
-            var source = new Rect2(frame * 70, 0, 70, 130);
+            var rect = new Rect2(center.X - 29f, bottom - 145f, 58f, 145f);
+            var source = new Rect2(frame * 64, 0, 64, 160);
             DrawTextureRectRegion(tower, rect, source);
             if (flash)
             {
@@ -1064,8 +1066,9 @@ public partial class ArenaView
             var frame = attacking
                 ? Mathf.Clamp(tick - lastAttackTick, 0, frames - 1)
                 : (int)(tick / 5f + Math.Abs(defenderId) + cell.X) % frames;
-            // Feet rest on the tower's platform, slightly inset from its top.
-            var anchorY = bottom - 31f;
+            // The pack's watchtowers have a peaked roof rather than a separate
+            // platform. Seat the ranger near the top of the roof ridge.
+            var anchorY = bottom - 97f;
             var rect = new Rect2(center.X - 26f, anchorY - 52f, 52f, 52f);
             var source = new Rect2(frame * 48, 0, 48, 48);
             DrawTextureRectRegion(archer, rect, source);
@@ -1099,7 +1102,14 @@ public partial class ArenaView
         var attacking = enemy.LastAttackTick >= 0
             && tick - enemy.LastAttackTick >= 0
             && tick - enemy.LastAttackTick < 6;
-        var textureName = $"goblin_{facing}_{(attacking ? "attack" : "walk")}";
+        var prefix = enemy.EnemyId switch
+        {
+            "shield" => "orc",
+            "torch" => "shaman",
+            "engineer" => "bomber",
+            _ => "goblin",
+        };
+        var textureName = $"{prefix}_{facing}_{(attacking ? "attack" : "walk")}";
         var texture = PixelArt!.Get(textureName) ?? PixelArt.Get("goblin_s_walk");
         if (texture is null)
             return;
@@ -1111,7 +1121,7 @@ public partial class ArenaView
         var size = Mathf.Round(48f * scale);
         var rect = new Rect2(center.X - size * 0.5f, bottom - size, size, size);
         var source = new Rect2(frame * 48, 0, 48, 48);
-        DrawTextureRectRegion(texture, rect, source, PixelEnemyTint(enemy.EnemyId));
+        DrawTextureRectRegion(texture, rect, source);
         if (_pixelEnemyFlash.TryGetValue(enemy.Id, out var until) && until > _pixelClock)
         {
             var white = PixelArt.GetWhite(textureName);
@@ -1119,7 +1129,6 @@ public partial class ArenaView
                 DrawTextureRectRegion(white, rect, source, new Color(1, 1, 1, 0.65f));
         }
 
-        DrawPixelEnemyAccessory(enemy.EnemyId, center, relativeScale, tick);
     }
 
     private static float PixelEnemyScale(string enemyId) => enemyId switch
@@ -1134,54 +1143,8 @@ public partial class ArenaView
         _ => 1.667f,
     };
 
-    private static Color PixelEnemyTint(string enemyId) => enemyId switch
-    {
-        "shield" => new Color(0.62f, 0.72f, 0.90f, 1f),
-        "torch" => new Color(1.35f, 0.70f, 0.42f, 1f),
-        "engineer" => new Color(1.15f, 0.95f, 0.55f, 1f),
-        "boss_vanguard" => new Color(0.88f, 0.65f, 0.93f, 1f),
-        _ => Colors.White,
-    };
-
     private static float PixelEnemyBottom(Vector2 center, float scale) =>
         center.Y + 38f * scale / 1.667f;
-
-    private void DrawPixelEnemyAccessory(string enemyId, Vector2 center, float relativeScale, int tick)
-    {
-        switch (enemyId)
-        {
-            case "shield":
-            {
-                var shield = PixelArt?.ShieldIcon;
-                if (shield is not null)
-                {
-                    var size = 18f * relativeScale;
-                    DrawTextureRect(shield, new Rect2(center.X - 26f * relativeScale, center.Y - 8f, size, size), false);
-                }
-                break;
-            }
-            case "torch":
-            {
-                const float flicker = 2f;
-                var x = center.X - 24f * relativeScale;
-                var y = center.Y - 2f;
-                var wobble = ((tick / 2) & 1) == 0 ? -flicker : flicker;
-                DrawRect(new Rect2(x - 4f, y - 13f + wobble, 8f, 15f), new Color(0.94f, 0.28f, 0.10f, 0.95f));
-                DrawRect(new Rect2(x - 2f, y - 9f + wobble, 4f, 9f), new Color(1f, 0.72f, 0.20f, 0.95f));
-                DrawRect(new Rect2(x - 1f, y - 6f + wobble, 2f, 4f), new Color(1f, 0.94f, 0.62f, 0.95f));
-                break;
-            }
-            case "engineer":
-            {
-                var handleX = center.X + 16f * relativeScale;
-                var top = center.Y - 26f * relativeScale;
-                DrawRect(new Rect2(handleX, top, 3f, 16f * relativeScale), new Color(0.43f, 0.29f, 0.16f, 1f));
-                DrawRect(new Rect2(handleX - 6f, top - 4f, 15f, 6f), new Color(0.68f, 0.72f, 0.77f, 1f));
-                DrawRect(new Rect2(handleX - 7f, top - 2f, 17f, 2f), new Color(0.88f, 0.90f, 0.93f, 1f));
-                break;
-            }
-        }
-    }
 
     // ------------------------------------------------------------------
     // Overlays, bars, shots and pixel particles
@@ -1203,7 +1166,7 @@ public partial class ArenaView
             {
                 BuildKind.Wall => bottom - 58f,
                 BuildKind.Spear => bottom - 68f,
-                _ => bottom - 110f,
+                _ => bottom - 155f,
             };
             var width = def.Kind == BuildKind.Archer ? 30f : 32f;
             var color = def.Kind switch

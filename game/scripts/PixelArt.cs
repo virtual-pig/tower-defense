@@ -4,15 +4,15 @@ using System.IO;
 namespace TowerDefense.Game;
 
 /// <summary>
-/// Loads the local, git-ignored runtime sprites and the bundled open-source
-/// pixel font straight from disk.  PNG files are intentionally not imported as
-/// Godot resources, so the game also runs when only the public code is cloned
-/// (in that case <see cref="HasBoardArt"/> is false and ArenaView falls back to
-/// its original vector presentation).
+/// Loads the bundled CC0 runtime sprites and the open-source pixel font straight
+/// from disk.  PNG files are intentionally not imported as Godot resources, so
+/// cloning the repository and building the game is enough to see the pixel-art
+/// presentation.  If the art files are removed, <see cref="HasBoardArt"/> is
+/// false and ArenaView falls back to its original vector presentation.
 /// </summary>
 public sealed class PixelArt
 {
-    private const string RuntimeFolder = "art/third_party/pixel_art/";
+    private const string RuntimeFolder = "art/cc0/pixel_art/";
     private const string OriginalFolder = "art/original/";
 
     private static readonly string[] RuntimeNames =
@@ -27,6 +27,12 @@ public sealed class PixelArt
         "spear_wood_idle", "spear_wood_attack", "spear_stone_idle", "spear_stone_attack",
         "goblin_s_walk", "goblin_s_attack", "goblin_d_walk", "goblin_d_attack",
         "goblin_u_walk", "goblin_u_attack",
+        "orc_s_walk", "orc_s_attack", "orc_d_walk", "orc_d_attack",
+        "orc_u_walk", "orc_u_attack",
+        "shaman_s_walk", "shaman_s_attack", "shaman_d_walk", "shaman_d_attack",
+        "shaman_u_walk", "shaman_u_attack",
+        "bomber_s_walk", "bomber_s_attack", "bomber_d_walk", "bomber_d_attack",
+        "bomber_u_walk", "bomber_u_attack",
         "icon_wall_wood", "icon_wall_stone", "icon_spear_wood", "icon_spear_stone",
         "icon_bow_wood", "icon_bow_stone",
     };

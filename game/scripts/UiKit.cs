@@ -4,29 +4,30 @@ namespace TowerDefense.Game;
 
 public static class Palette
 {
-    public static readonly Color Background = Hex("0E2233");
-    public static readonly Color BackgroundSoft = Hex("16384C");
-    public static readonly Color Panel = Hex("F7F2E8");
-    public static readonly Color PanelWhite = Hex("FFFDF8");
-    public static readonly Color Ink = Hex("23313D");
-    public static readonly Color Muted = Hex("62707C");
-    public static readonly Color Navy = Hex("12263A");
-    public static readonly Color Teal = Hex("1F6F78");
-    public static readonly Color TealLight = Hex("D9ECEA");
-    public static readonly Color Gold = Hex("C9953F");
-    public static readonly Color GoldLight = Hex("F2E3C7");
-    public static readonly Color Coral = Hex("B85745");
-    public static readonly Color CoralLight = Hex("F5DED8");
-    public static readonly Color Line = Hex("D8CFC0");
-    public static readonly Color Wood = Hex("A9774D");
-    public static readonly Color Stone = Hex("73838D");
-    public static readonly Color Iron = Hex("34566C");
+    // Pixel-art palette: deep pine surroundings, parchment panels and warm brass.
+    public static readonly Color Background = Hex("0D2018");
+    public static readonly Color BackgroundSoft = Hex("173528");
+    public static readonly Color Panel = Hex("E8D7AF");
+    public static readonly Color PanelWhite = Hex("F5E8C5");
+    public static readonly Color Ink = Hex("2D2922");
+    public static readonly Color Muted = Hex("75684E");
+    public static readonly Color Navy = Hex("172B36");
+    public static readonly Color Teal = Hex("3C7D55");
+    public static readonly Color TealLight = Hex("D9E3C5");
+    public static readonly Color Gold = Hex("D5A348");
+    public static readonly Color GoldLight = Hex("F5E3A7");
+    public static readonly Color Coral = Hex("B74736");
+    public static readonly Color CoralLight = Hex("F0CFC1");
+    public static readonly Color Line = Hex("6E5635");
+    public static readonly Color Wood = Hex("A56D3F");
+    public static readonly Color Stone = Hex("7D859E");
+    public static readonly Color Iron = Hex("3E556C");
     public static readonly Color Enemy = Hex("B95547");
     public static readonly Color EnemyDark = Hex("6D2D27");
-    public static readonly Color BoardLight = Hex("F4EFE5");
-    public static readonly Color BoardDark = Hex("EEE7D9");
-    public static readonly Color BorderCell = Hex("DAD2C4");
-    public static readonly Color BaseCell = Hex("173A4D");
+    public static readonly Color BoardLight = Hex("9FB139");
+    public static readonly Color BoardDark = Hex("8E9E32");
+    public static readonly Color BorderCell = Hex("7A8D2B");
+    public static readonly Color BaseCell = Hex("394C78");
 
     public static Color Hex(string hex) => Color.FromHtml("#" + hex.TrimStart('#'));
 }
@@ -47,14 +48,15 @@ public static class UiKit
         {
             BgColor = background,
             BorderColor = border ?? Colors.Transparent,
-            BorderWidthLeft = border.HasValue ? borderWidth : 0,
-            BorderWidthTop = border.HasValue ? borderWidth : 0,
-            BorderWidthRight = border.HasValue ? borderWidth : 0,
-            BorderWidthBottom = border.HasValue ? borderWidth : 0,
-            CornerRadiusTopLeft = radius,
-            CornerRadiusTopRight = radius,
-            CornerRadiusBottomLeft = radius,
-            CornerRadiusBottomRight = radius,
+            // Hard squares and two-pixel borders are the base of the pixel UI.
+            BorderWidthLeft = border.HasValue ? Mathf.Max(2, borderWidth) : 0,
+            BorderWidthTop = border.HasValue ? Mathf.Max(2, borderWidth) : 0,
+            BorderWidthRight = border.HasValue ? Mathf.Max(2, borderWidth) : 0,
+            BorderWidthBottom = border.HasValue ? Mathf.Max(3, borderWidth) : 0,
+            CornerRadiusTopLeft = 0,
+            CornerRadiusTopRight = 0,
+            CornerRadiusBottomLeft = 0,
+            CornerRadiusBottomRight = 0,
             ContentMarginLeft = marginH,
             ContentMarginTop = marginV,
             ContentMarginRight = marginH,
@@ -77,14 +79,14 @@ public static class UiKit
             AutowrapMode = wrap ? TextServer.AutowrapMode.WordSmart : TextServer.AutowrapMode.Off,
         };
         label.AddThemeColorOverride("font_color", color);
-        label.AddThemeFontSizeOverride("font_size", fontSize);
+        label.AddThemeFontSizeOverride("font_size", PixelFontSize(fontSize));
         return label;
     }
 
     public static void ApplyButtonTheme(Button button, bool primary, int fontSize = 14, float minHeight = 42)
     {
         button.CustomMinimumSize = new Vector2(0, minHeight);
-        button.AddThemeFontSizeOverride("font_size", fontSize);
+        button.AddThemeFontSizeOverride("font_size", PixelFontSize(fontSize));
 
         var normalBg = primary ? Palette.Gold : Palette.PanelWhite;
         var normalBorder = primary ? Palette.Gold : Palette.Line;
@@ -109,6 +111,28 @@ public static class UiKit
         button.AddThemeColorOverride("font_pressed_color", Colors.White);
         button.AddThemeColorOverride("font_hover_pressed_color", Colors.White);
         button.AddThemeColorOverride("font_disabled_color", Hex("9E978B"));
+    }
+
+    /// <summary>
+    /// The bundled CJK pixel font is designed on a 12 px grid.  Snapping text to
+    /// 12, 18, 24 or 36 keeps headings readable without turning small HUD copy
+    /// into a wall of oversized glyphs.
+    /// </summary>
+    public static int PixelFontSize(int requested) =>
+        requested >= 26 ? 36 : requested >= 19 ? 24 : requested >= 14 ? 18 : 12;
+
+    public static TextureRect MakeIcon(Texture2D? texture, float size)
+    {
+        var icon = new TextureRect
+        {
+            Texture = texture,
+            CustomMinimumSize = new Vector2(size, size),
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            TextureFilter = CanvasItem.TextureFilterEnum.Nearest,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        return icon;
     }
 
     public static void AddSectionHeading(VBoxContainer parent, string text)

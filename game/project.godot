@@ -10,18 +10,18 @@ config_version=5
 
 [application]
 
-config/name="城防纪元 · 1-1 原型"
+config/name="城防纪元 · 1-1 像素原型"
 run/main_scene="res://Main.tscn"
 config/features=PackedStringArray("4.8", "C#", "GL Compatibility")
 boot_splash/show_image=false
-boot_splash/bg_color=Color(0.055, 0.133, 0.2, 1)
+boot_splash/bg_color=Color(0.051, 0.125, 0.094, 1)
 
 [display]
 
-window/size/viewport_width=1320
-window/size/viewport_height=880
-window/size/window_width_override=1320
-window/size/window_height_override=880
+window/size/viewport_width=1400
+window/size/viewport_height=944
+window/size/window_width_override=1400
+window/size/window_height_override=944
 window/size/borderless=true
 window/size/resizable=false
 window/stretch/mode="canvas_items"
@@ -32,7 +32,8 @@ window/handheld/orientation=1
 
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
-environment/defaults/default_clear_color=Color(0.055, 0.133, 0.2, 1)
+environment/defaults/default_clear_color=Color(0.051, 0.125, 0.094, 1)
+textures/canvas_textures/default_texture_filter=0
 textures/default_filters/use_nearest_mipmap_filter=false
 
 [dotnet]

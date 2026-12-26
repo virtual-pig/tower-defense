@@ -21,8 +21,10 @@ public partial class ArenaView : Control
     public BattleSnapshot? Snapshot { get; set; }
     public string Phase { get; set; } = "prep";
     public string EntryPointName { get; set; } = "right";
+    public int DeploymentBudget { get; set; } = 220;
     public string? SelectedBlueprintId { get; set; }
     public Font? UiFont { get; set; }
+    public PixelArt? PixelArt { get; set; }
     public GridPos? HoverCell { get; private set; }
 
     private readonly Dictionary<string, StyleBoxFlat> _styleCache = new();
@@ -32,12 +34,16 @@ public partial class ArenaView : Control
         MouseFilter = MouseFilterEnum.Stop;
         ClipContents = true;
         SetProcess(true);
+        TextureFilter = TextureFilterEnum.Nearest;
     }
 
     public override void _Process(double delta)
     {
         if (Map is null)
             return;
+        if (PixelArt is { HasBoardArt: true })
+            ProcessPixelFrame(delta);
+
         var mouse = GetLocalMousePosition();
         GridPos? cell = null;
         if (mouse.X >= 0 && mouse.Y >= 0 && mouse.X < BoardPixels && mouse.Y < BoardPixels)
@@ -75,6 +81,17 @@ public partial class ArenaView : Control
         if (Config is null || Map is null)
             return;
 
+        if (PixelArt is { HasBoardArt: true })
+        {
+            DrawPixelScene();
+            return;
+        }
+
+        DrawVectorScene();
+    }
+
+    private void DrawVectorScene()
+    {
         DrawBoardCells();
         DrawRangePreview();
         DrawBase();

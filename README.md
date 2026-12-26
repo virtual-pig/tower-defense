@@ -1,8 +1,8 @@
-# 城防纪元 · 1-1 可运行原型
+# 城防纪元 · 1-1 可运行原型（像素风外观）
 
-当前完成到 **里程碑 2**：一个可布防、可开战、可观战、可结算的 17×17 中心城棋盘。所有战斗规则都在引擎无关的 `Sim.Core` 中，Godot 只负责显示和输入。
+当前完成到 **里程碑 2.5：1-1 像素风外观垂直切片**。棋盘、布防、战斗、结算的循环保持可运行，同时把 1-1 的显示层换成了像素风：草地与庭院、要塞基地与蓝色水晶、木栅栏与石墙、矛兵、箭塔、哥布林、血条、伤害数字和箭矢粒子。战斗规则仍在引擎无关的 `Sim.Core` 中，Godot 只负责显示和输入；**本次没有改动数值、寻路或敌方 AI，12 条测试和 Headless 基准保持不变。**
 
-![布防界面](screenshots/01_prep.png)
+![像素风布防界面](screenshots/01_prep.png)
 
 ## 立即运行
 
@@ -12,7 +12,7 @@
 .\run_game.cmd
 ```
 
-脚本会先用项目内的便携 .NET 10 SDK 编译，再启动 Godot 4.8 .NET 版。首次构建需要几秒。
+脚本会先用项目内的便携 .NET 10 SDK 编译，再启动 Godot 4.8 .NET 版。首次构建需要几秒。窗口为 1400×944 的无边框像素风界面。
 
 其他入口：
 
@@ -25,14 +25,53 @@
 | `run_headless.cmd --scenario shortwall` | 演示短墙被绕过、敌人转攻附近守军 |
 | `run_headless.cmd --scenario empty` | 无防守时基地被攻破 |
 
-> 便携工具链位于 `.tools/`（.NET SDK 10.0.405、Godot 4.8.stable.mono）。如果使用自己的 Godot 4.8 .NET 和 .NET 10 SDK，也可以在 `game/` 目录用 Godot 打开项目；`run_game.ps1` 等脚本会优先使用 `.tools/`。`.tools/` 不进入 Git 版本控制；把工程复制到另一台机器运行脚本时，需要一起复制 `.tools/`，或改用自己安装的 Godot/.NET。
+> 便携工具链位于 `.tools/`（.NET SDK 10.0.405、Godot 4.8.stable.mono）。如果使用自己的 Godot 4.8 .NET 和 .NET 10 SDK，也可以在 `game/` 目录用 Godot 打开项目；`run_game.ps1` 等脚本会优先使用 `.tools/`。`.tools/` 和 `_work/` 都不进入 Git 版本控制；把工程复制到另一台机器运行脚本时，需要一起复制 `.tools/`，或改用自己安装的 Godot/.NET。
+
+### 像素素材说明（公开仓库与本地工作区）
+
+三套 CraftPix 免费素材包已下载在本地 `_work/asset_research/`，并裁剪到了被忽略的 `game/art/third_party/pixel_art/`，所以**当前这台机器上的工作区打开就是像素风**。但 CraftPix 免费许可不允许再分发素材源文件，因此这些 PNG 不会提交到公开仓库。
+
+**只克隆公开仓库时的表现：** 游戏会自动回退到原来的矢量棋盘和单位（字体、侧栏、窗口仍正常），逻辑和测试照常运行。要恢复像素风，按 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 的「本地准备流程」：
+
+1. 从三个官方页面下载免费包，解压到 `_work/asset_research/extracted/`（或任意目录）；
+2. 安装 Python 3 与 Pillow：`python -m pip install Pillow`；
+3. 在项目根目录执行：
+
+   ```powershell
+   python tools\prepare_pixel_assets.py
+   ```
+
+   默认会从 `_work/asset_research/extracted/` 裁出 43 张运行时 PNG；使用 `--source` 可以指定其他解压目录。
+4. 重新运行 `run_game.cmd`。
+
+项目自身原创的水晶与 UI 图标由 `tools/generate_original_art.py` 生成，已经随仓库提交；字体也已随仓库提交。素材来源、字体 OFL 文本和授权边界见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+
+## 像素风外观怎么做的
+
+这次先做的是 1-1 的**外观垂直切片**，没有推倒已有逻辑：
+
+- **地图**：16px 草地、土路、石地像素材铺成 17×17 的 48px 棋盘；5×5 基地庭院、土路、树木、岩石、木桶和花给场景增加层次；布防时才显示浅网格，战斗时隐藏网格。
+- **基地**：CraftPix 要塞主楼作为基座，中间是项目自绘的蓝色水晶核心，配旋转符文圈、上下浮动、呼吸光晕和火把动画；战斗时基地血条直接画在水晶上方。
+- **守军**：木墙用木栅栏，石墙用砖墙；木矛兵/石矛兵使用要塞包里的两个不同角色；猎弓台/强弩台使用两张不同等级的箭塔并叠加塔上的弓手动画；依托时在角色旁显示盾牌徽记。
+- **敌人**：1-1 的掠袭者使用 Field Enemies 包里的绿色哥布林，按移动方向选择侧面/正面/背面行走与攻击帧；受击有白色剪影闪白。
+- **战斗反馈**：箭塔发射带箭头和地面阴影的箭矢；矛兵和敌人攻击时出现斩击；有伤害数字、命中粒子、墙体裂纹、血条、被毁单位碎块和单位死亡后淡出的粒子。
+- **界面**：HUD、标题、按钮和结算层使用 Fusion Pixel 中文字体与羊皮纸/木框/黄铜配色、方角面板；蓝图按钮带素材图标，资源行带金币/爱心/盾牌图标，界面文字统一吸附到 12/18/24/36 像素档位。悬停时显示范围圈、放置高亮、花费检查与蓝图幽灵预览。
+- **逻辑不变**：`src/TowerDefense.Sim.Core/` 未因此次外观更新而改动；表现层只读 `BattleSnapshot`，不写回仿真状态。
+
+主要新增文件：
+
+- [`game/scripts/PixelArt.cs`](game/scripts/PixelArt.cs)：从磁盘直接读取本地 PNG 和 WOFF2 字体；缺失时自动回退；
+- [`game/scripts/ArenaView.Pixel.cs`](game/scripts/ArenaView.Pixel.cs)：像素棋盘、精灵、血条、弹道、伤害数字、粒子和交互高亮；
+- [`game/scripts/BackdropView.cs`](game/scripts/BackdropView.cs)：窗口背景；
+- [`tools/prepare_pixel_assets.py`](tools/prepare_pixel_assets.py)：从本地素材包裁剪运行时素材；
+- [`tools/generate_original_art.py`](tools/generate_original_art.py)：生成原创水晶与 UI 图标。
 
 ## 怎么玩
 
 1. 打开后已自动载入 **推荐布防**：7 格木墙、2 个木矛兵、2 个猎弓台，共 208 / 220 部署点。
 2. 直接点击右侧 **开始战斗**，即可观看 1-1 的 5 波掠袭者进攻。
 3. 想看不同打法：
-   - 点击右侧蓝图（木/石墙、木/石矛、猎弓/强弩），再点棋盘空格放置；
+   - 点击右侧蓝图（木/石墙、木/石矛、猎弓/强弩），再点棋盘空格放置；选中后悬停会显示射程圈和幽灵预览；
    - **右键**已放置的守军可拆除并返还部署点；
    - **推荐布防**重新载入参考布局，**清空**从零开始；
    - 拆除部分墙、只留短墙再开战，可以看到敌人绕路而不是打墙；如果附近有可达守军，敌人会优先转去攻击守军。
@@ -75,27 +114,28 @@
 
 1000 次重复运行：**1000/1000 哈希一致**，一次本机实测总耗时约 2.5 秒（平均 2.53ms/局；仅用于说明仿真吞吐）。
 
-短墙场景 `shortwall` 现在会失败：3 格短墙本身没有被攻击，但敌人绕过短墙后优先攻击附近可达的猎弓台/矛兵，最终基地失守。这正好验证了“守军 > 缺口 > 城墙”的新优先级。
+短墙场景 `shortwall` 会失败：3 格短墙本身没有被攻击，但敌人绕过短墙后优先攻击附近可达的猎弓台/矛兵，最终基地失守。这正好验证了“守军 > 缺口 > 城墙”的优先级。
 
 ### 实际窗口验收
 
-已在 Godot 窗口中实际完成以下操作：
+已在 1400×944 的真实 Godot 窗口中完成以下操作：
 
-- 打开后直接开始战斗，5 波掠袭者全部出现并击败；
-- 切换 ×2/×4 速度；
-- 弹出结算层，显示 3★、基地 1000/1000、用时 35.95 秒、损失 1 墙 1 守军；
-- 点击“重新布防”回到准备阶段；
-- 清空后选中“强弩台”，在空格放置，部署点从 0 变为 50；
-- 右键拆除木墙后在其他空格补墙，部署点正确回到 208；
-- 点击“再战一次（保留布防）”重新开始同一场战斗。
+- 打开像素风界面，确认像素中文字体、标题、侧栏与 17×17 棋盘正常渲染；
+- 悬停“猎弓台”蓝图并移入空格，确认显示 4.5 格射程圈、花费检查和悬浮提示；
+- 清空棋盘后选中“石墙”，在 `(12,8)` 放置，部署点从 0 变为 56；再选中“强弩台”，在 `(11,8)` 放置，部署点 106/220；
+- 点击开始战斗，使用 ×2 速度完成 5 波；确认掠袭者的行走/攻击帧、箭矢、斩击、伤害数字、血条和受击闪白出现；
+- 弹出结算层，显示 3★、基地 1000/1000、击败 23/23、用时 35.95 秒、损失 1 墙 1 守军；
+- 临时移走 `game/art/third_party/` 后重新启动，确认自动回退到矢量棋盘，窗口、像素字体和侧栏仍正常；随后恢复像素素材。
 
 验收截图：
 
-| 布防 | 开战 |
+| 布防 | 蓝图放置 |
 |---|---|
-| ![](screenshots/01_prep.png) | ![](screenshots/04_battle_start.png) |
-| **战斗中期** | **结算** |
-| ![](screenshots/05_battle.png) | ![](screenshots/06_result.png) |
+| ![](screenshots/01_prep.png) | ![](screenshots/03_stone_strongbow.png) |
+| **战斗初期** | **战斗中期** |
+| ![](screenshots/04_battle_start.png) | ![](screenshots/05_battle.png) |
+| **结算** | |
+| ![](screenshots/06_result.png) | |
 
 ## 当前范围
 
@@ -109,17 +149,17 @@
 - 四邻相邻的完好城墙为矛兵提供 +20 物理护甲（依托）；
 - 波次自动推进、基地耐久、胜负与星级；
 - 布防 / 清空 / 右键拆除 / 推荐布防 / 1×2×4 速度 / 结算 / 再战 / 重新布防；
-- 深色标题栏 + 暖色棋盘的 2D 界面，提供范围预览与悬停信息；
+- 1-1 像素风外观：像素字体、图标化蓝图栏、像素材质棋盘、精灵动画、血条、伤害数字、箭矢与命中反馈；
 - `Sim.Core` 无 Godot 依赖，可被 Headless 和未来 AI 训练环境直接引用。
 
 ### 尚未实现（下一批）
 
 - 铁墙、铁矛兵、床弩台，以及猎弓/强弩以外的新器械；
-- 盾卫、火把兵、工兵、投石车、攻城锤、旗手、Boss；
+- 盾卫、火把兵、工兵、投石车、攻城锤、旗手、Boss，及它们对应的像素皮肤；
 - 1-2 至 1-6 与四向同时出兵；
 - 蓝图解锁、市政厅、科技、工艺、指挥官与存档；
 - AI 训练环境（`Reset/Step/LegalActions/Observation`）与自动布防 AI；
-- 正式美术、音效、动画与正式关卡平衡。
+- 音效、BGM、更完整的死亡/建造动画，以及正式关卡平衡。
 
 远程攻击目前沿用简化规则：不判断城墙遮挡；这会在引入视线机制时再调整。
 
@@ -135,12 +175,22 @@ game/
   project.godot
   Main.tscn
   scripts/Main.cs               # 布防/战斗状态机、侧栏、结算层
-  scripts/ArenaView.cs          # 棋盘绘制、鼠标悬停/点击
-  scripts/UiKit.cs              # 主题色、按钮与标签样式
+  scripts/ArenaView.cs          # 矢量回退与共用输入/悬停
+  scripts/ArenaView.Pixel.cs    # 像素棋盘、精灵动画、血条、弹道、粒子
+  scripts/PixelArt.cs           # 本地 PNG / WOFF2 加载与回退
+  scripts/BackdropView.cs       # 深色像素草地背景
+  scripts/UiKit.cs              # 像素主题色、字体尺寸吸附、面板与按钮
+  fonts/                        # Fusion Pixel 的 Latin + CJK WOFF2 与 OFL
+  art/original/                 # 已提交的原创水晶与图标
+  art/third_party/              # 本地运行时像素素材（git 忽略）
   data/                         # Godot 运行用的配置副本
 config/
   balance.v0.2.json             # 数值基线
   stages/1-1.v0.2.json          # 1-1 波次与推荐布防
+tools/
+  prepare_pixel_assets.py       # 从本地素材包裁出运行时 PNG
+  generate_original_art.py      # 生成原创水晶与图标
+THIRD_PARTY_NOTICES.md          # 素材来源、授权与准备步骤
 个人版数值基线_v0.2.md
 run_game.cmd / run_tests.cmd / run_headless.cmd
 ```
@@ -149,6 +199,7 @@ run_game.cmd / run_tests.cmd / run_headless.cmd
 
 ## 已知说明
 
-- 本机 Godot 4.8 的 `--headless --import` 会触发引擎的回调崩溃（`Object was deleted while awaiting a callback`）；当前 `run_game.cmd` 使用正常窗口启动，不受影响，`.NET` 测试与 Headless 仿真走独立进程，完全可用。
+- 本机 Godot 4.8 的 `--headless --import` 会触发引擎的回调崩溃（`Object was deleted while awaiting a callback`）；当前 `run_game.cmd` 使用正常窗口启动，不受影响，`.NET` 测试与 Headless 仿真走独立进程，完全可用。新显示层同样不依赖 Godot 的资源导入：PNG 和 WOFF2 由 `PixelArt.cs` 直接从磁盘读取，`*.import` 已忽略。
+- 公开仓库不包含 CraftPix 原始素材与运行时裁剪件；只克隆仓库时会自动显示矢量回退。像素风截图仅用于展示已完成的外观切片。
 - 当前推荐布防下，5 波结束约 36 秒，属于快节奏演示；后续加入正式波次间隔、更多敌人与打磨内容时再调整。
 - 当前没有存档：关闭窗口即结束本局，重新打开回到推荐布防。

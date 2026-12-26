@@ -5,14 +5,15 @@ namespace TowerDefense.Game;
 
 public partial class Main : Control
 {
-    private const float WindowWidth = 1320f;
-    private const float WindowHeight = 880f;
+    private const float WindowWidth = 1400f;
+    private const float WindowHeight = 944f;
     private const float BoardSize = ArenaView.BoardPixels;
 
     private BalanceConfig _config = null!;
     private StageDef _stage = null!;
     private GameMap _map = null!;
     private Font _uiFont = null!;
+    private PixelArt _art = null!;
 
     private ArenaView _arena = null!;
     private readonly Dictionary<string, Button> _blueprintButtons = new();
@@ -56,12 +57,15 @@ public partial class Main : Control
 
     public override void _Ready()
     {
+        _art = new PixelArt();
+        _art.EnsureFont();
+
         var systemFont = new SystemFont
         {
             FontNames = new[] { "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans SC", "Arial" },
         };
-        _uiFont = systemFont;
-        Theme = new Theme { DefaultFont = systemFont, DefaultFontSize = 14 };
+        _uiFont = _art.PixelFont ?? systemFont;
+        Theme = new Theme { DefaultFont = _uiFont, DefaultFontSize = 12 };
 
         try
         {
@@ -119,18 +123,18 @@ public partial class Main : Control
     // ------------------------------------------------------------------
     private void BuildUi()
     {
-        var background = new ColorRect
+        var background = new BackdropView
         {
-            Color = Palette.Background,
             Position = Vector2.Zero,
             Size = new Vector2(WindowWidth, WindowHeight),
             MouseFilter = Control.MouseFilterEnum.Ignore,
+            Art = _art,
         };
         AddChild(background);
 
         var headerStripe = new ColorRect
         {
-            Color = Palette.BackgroundSoft,
+            Color = new Color(0.04f, 0.11f, 0.08f, 0.86f),
             Position = new Vector2(0, 0),
             Size = new Vector2(WindowWidth, 92),
             MouseFilter = Control.MouseFilterEnum.Ignore,
@@ -139,32 +143,39 @@ public partial class Main : Control
         var stripeAccent = new ColorRect
         {
             Color = Palette.Gold,
-            Position = new Vector2(32, 91),
+            Position = new Vector2(58, 91),
             Size = new Vector2(64, 3),
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
         AddChild(stripeAccent);
 
-        var kicker = UiKit.MakeLabel("TOWER DEFENSE  /  CENTER-CITY PROTOTYPE 0.2", 10, Palette.Gold);
-        kicker.Position = new Vector2(34, 16);
+        var brand = UiKit.MakeIcon(_art.Crystal, 42f);
+        brand.Position = new Vector2(14, 20);
+        brand.Size = new Vector2(42, 42);
+        AddChild(brand);
+
+        var kicker = UiKit.MakeLabel("TOWER DEFENSE  /  PIXEL ART SLICE", 10, Palette.Gold);
+        kicker.Position = new Vector2(58, 6);
         AddChild(kicker);
         var title = UiKit.MakeLabel("城防纪元", 29, Palette.Hex("F5EFE2"));
-        title.Position = new Vector2(32, 33);
+        title.Position = new Vector2(58, 20);
         AddChild(title);
-        var subtitle = UiKit.MakeLabel("1-1 初战·右门   ·   以基地为中心，敌人从四向进攻；本关只开放右侧入口", 13, Palette.Hex("AFC3CB"));
-        subtitle.Position = new Vector2(190, 52);
+        var subtitle = UiKit.MakeLabel("1-1 初战·右门   ·   以基地为中心，敌人从四向进攻；本关只开放右侧入口", 13, Palette.Hex("B9CBB0"));
+        subtitle.Position = new Vector2(222, 49);
         AddChild(subtitle);
 
         _arena = new ArenaView
         {
-            Position = new Vector2(32, 108),
+            Position = new Vector2(24, 104),
             Size = new Vector2(BoardSize, BoardSize),
             Config = _config,
             Map = _map,
             EntryPointName = _stage.EntryPoint,
+            DeploymentBudget = _stage.DeploymentBudget,
             Phase = "prep",
             SelectedBlueprintId = _selectedBlueprintId,
             UiFont = _uiFont,
+            PixelArt = _art,
             PrepPlacements = _placements,
         };
         _arena.CellClicked += OnCellClicked;
@@ -179,24 +190,24 @@ public partial class Main : Control
     {
         var sidebar = new PanelContainer
         {
-            Position = new Vector2(806, 28),
-            Size = new Vector2(486, 824),
+            Position = new Vector2(864, 28),
+            Size = new Vector2(512, 888),
         };
-        UiKit.ApplyPanel(sidebar, Palette.Panel, Palette.Line, 18, 1);
+        UiKit.ApplyPanel(sidebar, Palette.Panel, Palette.Line, 0, 3);
         AddChild(sidebar);
 
         var margin = new MarginContainer();
-        margin.AddThemeConstantOverride("margin_left", 22);
-        margin.AddThemeConstantOverride("margin_top", 18);
-        margin.AddThemeConstantOverride("margin_right", 22);
-        margin.AddThemeConstantOverride("margin_bottom", 16);
+        margin.AddThemeConstantOverride("margin_left", 20);
+        margin.AddThemeConstantOverride("margin_top", 16);
+        margin.AddThemeConstantOverride("margin_right", 20);
+        margin.AddThemeConstantOverride("margin_bottom", 14);
         sidebar.AddChild(margin);
 
         var column = new VBoxContainer();
-        column.AddThemeConstantOverride("separation", 8);
+        column.AddThemeConstantOverride("separation", 7);
         margin.AddChild(column);
 
-        var stageKicker = UiKit.MakeLabel("单人关卡 · 原型棋盘", 11, Palette.Gold);
+        var stageKicker = UiKit.MakeLabel("单人关卡 · 像素外观切片", 11, Palette.Gold);
         column.AddChild(stageKicker);
         var stageTitle = UiKit.MakeLabel($"{_stage.Id}  {_stage.Name}", 24, Palette.Navy);
         column.AddChild(stageTitle);
@@ -216,7 +227,9 @@ public partial class Main : Control
         budgetColumn.AddThemeConstantOverride("separation", 5);
         budgetMargin.AddChild(budgetColumn);
         var budgetRow = new HBoxContainer();
+        budgetRow.AddThemeConstantOverride("separation", 6);
         budgetColumn.AddChild(budgetRow);
+        budgetRow.AddChild(UiKit.MakeIcon(_art.CoinIcon, 16f));
         budgetRow.AddChild(UiKit.MakeLabel("部署点", 12, Palette.Muted));
         budgetRow.AddChild(Spacer());
         _budgetValue = UiKit.MakeLabel("0 / 220", 15, Palette.Navy);
@@ -229,8 +242,8 @@ public partial class Main : Control
             ShowPercentage = false,
             CustomMinimumSize = new Vector2(0, 9),
         };
-        _budgetBar.AddThemeStyleboxOverride("background", UiKit.Flat(Palette.Hex("E7DFD3"), radius: 5, marginH: 0, marginV: 0));
-        _budgetBar.AddThemeStyleboxOverride("fill", UiKit.Flat(Palette.Teal, radius: 5, marginH: 0, marginV: 0));
+        _budgetBar.AddThemeStyleboxOverride("background", UiKit.Flat(Palette.Hex("CDBB92"), radius: 0, marginH: 0, marginV: 0));
+        _budgetBar.AddThemeStyleboxOverride("fill", UiKit.Flat(Palette.Teal, radius: 0, marginH: 0, marginV: 0));
         budgetColumn.AddChild(_budgetBar);
         _budgetRemaining = UiKit.MakeLabel("剩余 12 部署点", 11, Palette.Muted);
         budgetColumn.AddChild(_budgetRemaining);
@@ -240,6 +253,7 @@ public partial class Main : Control
         var palette = new GridContainer { Columns = 3 };
         palette.AddThemeConstantOverride("h_separation", 8);
         palette.AddThemeConstantOverride("v_separation", 8);
+        palette.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         column.AddChild(palette);
         foreach (var id in FirstBatchBlueprintOrder)
         {
@@ -253,6 +267,15 @@ public partial class Main : Control
                 CustomMinimumSize = new Vector2(0, 52),
             };
             UiKit.ApplyButtonTheme(button, primary: false, fontSize: 13, minHeight: 52);
+            button.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            var icon = _art.IconFor(id);
+            if (icon is not null)
+            {
+                button.Icon = icon;
+                button.ExpandIcon = false;
+                button.AddThemeConstantOverride("icon_max_width", 30);
+                button.AddThemeConstantOverride("h_separation", 5);
+            }
             var blueprintId = id;
             button.Pressed += () => SelectBlueprint(blueprintId);
             palette.AddChild(button);
@@ -273,12 +296,12 @@ public partial class Main : Control
         utilityRow.AddThemeConstantOverride("separation", 8);
         column.AddChild(utilityRow);
         _recommendButton = new Button { Text = "推荐布防" };
-        UiKit.ApplyButtonTheme(_recommendButton, primary: false, fontSize: 13, minHeight: 34);
+        UiKit.ApplyButtonTheme(_recommendButton, primary: false, fontSize: 13, minHeight: 36);
         _recommendButton.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         _recommendButton.Pressed += OnRecommendPressed;
         utilityRow.AddChild(_recommendButton);
         _clearButton = new Button { Text = "清空" };
-        UiKit.ApplyButtonTheme(_clearButton, primary: false, fontSize: 13, minHeight: 34);
+        UiKit.ApplyButtonTheme(_clearButton, primary: false, fontSize: 13, minHeight: 36);
         _clearButton.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         _clearButton.Pressed += OnClearPressed;
         utilityRow.AddChild(_clearButton);
@@ -312,7 +335,9 @@ public partial class Main : Control
         battleHeader.AddChild(_speedButton);
 
         var baseRow = new HBoxContainer();
+        baseRow.AddThemeConstantOverride("separation", 6);
         battleColumn.AddChild(baseRow);
+        baseRow.AddChild(UiKit.MakeIcon(_art.HeartIcon, 16f));
         baseRow.AddChild(UiKit.MakeLabel("基地耐久", 12, Palette.Muted));
         baseRow.AddChild(Spacer());
         _battleBaseLabel = UiKit.MakeLabel("1000 / 1000", 13, Palette.Navy);
@@ -325,8 +350,8 @@ public partial class Main : Control
             ShowPercentage = false,
             CustomMinimumSize = new Vector2(0, 8),
         };
-        _baseBar.AddThemeStyleboxOverride("background", UiKit.Flat(Palette.Hex("E7DFD3"), radius: 4, marginH: 0, marginV: 0));
-        _baseBar.AddThemeStyleboxOverride("fill", UiKit.Flat(Palette.Teal, radius: 4, marginH: 0, marginV: 0));
+        _baseBar.AddThemeStyleboxOverride("background", UiKit.Flat(Palette.Hex("CDBB92"), radius: 0, marginH: 0, marginV: 0));
+        _baseBar.AddThemeStyleboxOverride("fill", UiKit.Flat(Palette.Teal, radius: 0, marginH: 0, marginV: 0));
         battleColumn.AddChild(_baseBar);
 
         var statusGrid = new GridContainer { Columns = 2 };
@@ -341,6 +366,25 @@ public partial class Main : Control
         _hintLabel = UiKit.MakeLabel(string.Empty, 12, Palette.Teal, true);
         _hintLabel.CustomMinimumSize = new Vector2(0, 30);
         column.AddChild(_hintLabel);
+
+        var tipsCard = new PanelContainer();
+        UiKit.ApplyPanel(tipsCard, Palette.PanelWhite, Palette.Line, 0, 1);
+        column.AddChild(tipsCard);
+        var tipsMargin = new MarginContainer();
+        SetMargins(tipsMargin, 13, 8, 13, 9);
+        tipsCard.AddChild(tipsMargin);
+        var tipsColumn = new VBoxContainer();
+        tipsColumn.AddThemeConstantOverride("separation", 3);
+        tipsMargin.AddChild(tipsColumn);
+        var tipsHeader = new HBoxContainer();
+        tipsHeader.AddThemeConstantOverride("separation", 6);
+        tipsColumn.AddChild(tipsHeader);
+        tipsHeader.AddChild(UiKit.MakeIcon(_art.ShieldIcon, 16f));
+        tipsHeader.AddChild(UiKit.MakeLabel("操作提示", 12, Palette.Gold));
+        tipsColumn.AddChild(UiKit.MakeLabel("左键  选择蓝图后点击空格放置", 12, Palette.Muted));
+        tipsColumn.AddChild(UiKit.MakeLabel("右键  拆除守军并返还全部部署点", 12, Palette.Muted));
+        tipsColumn.AddChild(UiKit.MakeLabel("悬停  预览木矛 / 弓弩台的攻击范围", 12, Palette.Muted));
+        tipsColumn.AddChild(UiKit.MakeLabel("战斗  用速度按钮切换 ×1 / ×2 / ×4", 12, Palette.Muted));
 
         _footerNote = UiKit.MakeLabel(
             "规则：优先攻击可达守军（寻敌 2.0 格）；其次走不远的缺口/绕路（≤1.8×直走距离）；最后才打挡路城墙。",
@@ -370,7 +414,7 @@ public partial class Main : Control
 
         var dim = new ColorRect
         {
-            Color = new Color(0.03f, 0.07f, 0.11f, 0.76f),
+            Color = new Color(0.02f, 0.06f, 0.04f, 0.78f),
             Position = Vector2.Zero,
             Size = new Vector2(WindowWidth, WindowHeight),
             MouseFilter = Control.MouseFilterEnum.Ignore,
@@ -379,10 +423,10 @@ public partial class Main : Control
 
         var panel = new PanelContainer
         {
-            Position = new Vector2(335, 222),
-            Size = new Vector2(650, 436),
+            Position = new Vector2(360, 252),
+            Size = new Vector2(680, 440),
         };
-        UiKit.ApplyPanel(panel, Palette.Panel, Palette.Gold, 20, 1);
+        UiKit.ApplyPanel(panel, Palette.Panel, Palette.Gold, 0, 3);
         _overlay.AddChild(panel);
         var margin = new MarginContainer();
         SetMargins(margin, 30, 24, 30, 22);
@@ -405,7 +449,7 @@ public partial class Main : Control
         column.AddChild(_resultSubtitle);
         _resultStats = UiKit.MakeLabel(string.Empty, 14, Palette.Ink, true);
         _resultStats.HorizontalAlignment = HorizontalAlignment.Center;
-        _resultStats.CustomMinimumSize = new Vector2(0, 126);
+        _resultStats.CustomMinimumSize = new Vector2(0, 138);
         column.AddChild(_resultStats);
         var filler = new Control { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
         column.AddChild(filler);

@@ -183,6 +183,16 @@ public partial class Main : Control
         _headerSubtitle.Position = new Vector2(222, 49);
         AddChild(_headerSubtitle);
 
+        var homeButton = new Button
+        {
+            Text = "返回首页",
+            Position = new Vector2(708, 22),
+            Size = new Vector2(140, 38),
+        };
+        UiKit.ApplyButtonTheme(homeButton, primary: false, fontSize: 13, minHeight: 38);
+        homeButton.Pressed += OnHomePressed;
+        AddChild(homeButton);
+
         _arena = new ArenaView
         {
             Position = new Vector2(24, 104),
@@ -429,7 +439,7 @@ public partial class Main : Control
                 ButtonGroup = group,
                 TooltipText = stage.Name,
             };
-            UiKit.ApplyButtonTheme(button, primary: false, fontSize: 12, minHeight: 28);
+            UiKit.ApplyButtonTheme(button, primary: false, fontSize: 12, minHeight: 28, marginH: 4);
             button.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             var id = stage.Id;
             button.Pressed += () => OnStageButtonPressed(id);
@@ -455,6 +465,8 @@ public partial class Main : Control
         }
         LoadStage(stage, loadRecommended: true);
     }
+
+    private void OnHomePressed() => GetTree().ChangeSceneToFile("res://Home.tscn");
 
     private void LoadStage(StageDef stage, bool loadRecommended)
     {
@@ -588,8 +600,8 @@ public partial class Main : Control
 
         var panel = new PanelContainer
         {
-            Position = new Vector2(360, 252),
-            Size = new Vector2(680, 440),
+            Position = new Vector2(340, 252),
+            Size = new Vector2(720, 440),
         };
         UiKit.ApplyPanel(panel, Palette.Panel, Palette.Gold, 0, 3);
         _overlay.AddChild(panel);
@@ -631,6 +643,11 @@ public partial class Main : Control
         rebuild.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         rebuild.Pressed += OnRebuildPressed;
         buttons.AddChild(rebuild);
+        var home = new Button { Text = "返回首页" };
+        UiKit.ApplyButtonTheme(home, primary: false, fontSize: 14, minHeight: 44);
+        home.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        home.Pressed += OnHomePressed;
+        buttons.AddChild(home);
     }
 
     // ------------------------------------------------------------------

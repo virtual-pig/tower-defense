@@ -15,7 +15,13 @@ Prepared by tools/prepare_cc0_assets.py from one pack:
 - spearmen: characters/layers/male composed from body, legs, torso, hair,
   head, weapon and offhand layers; see SPEAR_* in the prep script
 - enemies: monsters/goblins/goblin_grunt.png, monsters/orcs/orc_warrior.png,
-  monsters/goblins/goblin_shaman.png, monsters/goblins/goblin_bomber.png
+  monsters/goblins/goblin_shaman.png, monsters/goblins/goblin_bomber.png,
+  monsters/goblins/goblin_chief.png, monsters/bosses/boss_stone_golem.png
+- attacker icons and 48 px enemy sheets: generated from the same monster
+  frames; goblin_chief is the standard-bearer base
+- catapult and ram sprites/icons: project-original pixel art drawn in the
+  pack's palette (tools/prepare_cc0_assets.py)
+- flag_red: animations/props/flag_red.png (carried by the standard bearer)
 - trees, well, barrel, crate: environments/props and furniture
 - fire and torch: animations/fire/campfire.png, animations/torches/torch_stand.png
 - wall_stone, fence, rock: village/castle tile atlases; green screens keyed

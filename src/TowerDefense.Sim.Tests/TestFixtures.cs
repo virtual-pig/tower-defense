@@ -21,6 +21,14 @@ internal static class TestFixtures
         return (config, stages);
     }
 
+    public static (BalanceConfig Config, IReadOnlyList<AttackStageDef> Stages) LoadAttackCampaign()
+    {
+        var root = RepoPaths.FindRoot();
+        var config = BalanceConfig.Load(Path.Combine(root, "config", "balance.v0.2.json"));
+        var stages = AttackStageCatalog.LoadDirectory(Path.Combine(root, "config", "attack_stages"), config);
+        return (config, stages);
+    }
+
     public static List<Placement> Recommended(StageDef stage) =>
         stage.RecommendedDefense
             .Select(p => new Placement { BlueprintId = p.BlueprintId, X = p.X, Y = p.Y })

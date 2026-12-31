@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "id": "1-10",
+  "name": "全城守备",
+  "rulesetId": "solo-baseline-v0.2",
+  "description": "第十关：独立完整防御关卡。三档城墙、三档矛兵、三档弓弩台全部上阵，抵挡普通士兵、盾卫、火把兵、工兵、投石车、攻城锤、旗手和 Boss 的联合进攻；两门同时开放，所有守城兵种都在这一关接受考验。",
+  "deploymentBudget": 1260,
+  "entryPoint": "left",
+  "firstWaveDelayTicks": 60,
+  "maxDurationTicks": 14400,
+  "waveTrigger": {
+    "nextWaveAliveRatioBp": 2000,
+    "nextWaveMaxDelayTicks": 120
+  },
+  "waves": [
+    { "wave": 1, "enemyId": "raider", "count": 5, "spawnIntervalTicks": 12, "entryPoint": "left" },
+    { "wave": 2, "enemyId": "raider", "count": 5, "spawnIntervalTicks": 12, "entryPoint": "bottom" },
+    { "wave": 3, "enemyId": "shield", "count": 4, "spawnIntervalTicks": 18, "entryPoint": "bottom" },
+    { "wave": 4, "enemyId": "torch", "count": 4, "spawnIntervalTicks": 15, "entryPoint": "left" },
+    { "wave": 5, "enemyId": "catapult", "count": 2, "spawnIntervalTicks": 24, "entryPoint": "left" },
+    { "wave": 6, "enemyId": "engineer", "count": 4, "spawnIntervalTicks": 15, "entryPoint": "bottom" },
+    { "wave": 7, "enemyId": "shield", "count": 5, "spawnIntervalTicks": 18, "entryPoint": "left" },
+    { "wave": 8, "enemyId": "ram", "count": 2, "spawnIntervalTicks": 24, "entryPoint": "bottom" },
+    { "wave": 9, "enemyId": "boss_vanguard", "count": 1, "spawnIntervalTicks": 30, "entryPoint": "left" },
+    { "wave": 10, "enemyId": "standard_bearer", "count": 2, "spawnIntervalTicks": 15, "entryPoint": "left" }
+  ],
+  "recommendedDefense": [
+    { "blueprintId": "wall_wood", "x": 4, "y": 6 },
+    { "blueprintId": "wall_stone", "x": 4, "y": 7 },
+    { "blueprintId": "wall_iron", "x": 4, "y": 8 },
+    { "blueprintId": "wall_stone", "x": 4, "y": 9 },
+    { "blueprintId": "wall_wood", "x": 4, "y": 10 },
+    { "blueprintId": "spear_wood", "x": 5, "y": 7 },
+    { "blueprintId": "spear_iron", "x": 5, "y": 9 },
+    { "blueprintId": "bow_wood", "x": 6, "y": 7 },
+    { "blueprintId": "bow_stone", "x": 6, "y": 9 },
+    { "blueprintId": "bow_iron", "x": 6, "y": 8 },
+    { "blueprintId": "wall_wood", "x": 6, "y": 12 },
+    { "blueprintId": "wall_stone", "x": 7, "y": 12 },
+    { "blueprintId": "wall_iron", "x": 8, "y": 12 },
+    { "blueprintId": "wall_stone", "x": 9, "y": 12 },
+    { "blueprintId": "wall_wood", "x": 10, "y": 12 },
+    { "blueprintId": "spear_stone", "x": 7, "y": 11 },
+    { "blueprintId": "spear_iron", "x": 9, "y": 11 },
+    { "blueprintId": "bow_wood", "x": 7, "y": 10 },
+    { "blueprintId": "bow_iron", "x": 9, "y": 10 },
+    { "blueprintId": "bow_iron", "x": 8, "y": 10 }
+  ],
+  "unlockRewards": []
+}

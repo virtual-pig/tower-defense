@@ -41,8 +41,9 @@ public sealed class ProgressionTests
         Assert.Equal(new[] { "spear_iron" }, rewards["1-7"]);
         Assert.Equal(new[] { "bow_iron" }, rewards["1-8"]);
         Assert.Empty(rewards["1-9"]);
+        Assert.Empty(rewards["1-10"]);
         Assert.Empty(rewards["1-1"]);
-        Assert.False(progress.IsStageUnlocked("1-10", stages));
+        Assert.False(progress.IsStageUnlocked("1-11", stages));
 
         var allBlueprints = progress.UnlockedBlueprints(config, stages);
         Assert.Equal(9, allBlueprints.Count);
@@ -52,10 +53,10 @@ public sealed class ProgressionTests
         Assert.Equal("1-6", progress.UnlockSourceForBlueprint("wall_iron", stages)?.Id);
         Assert.Equal("1-7", progress.UnlockSourceForBlueprint("spear_iron", stages)?.Id);
         Assert.Equal("1-8", progress.UnlockSourceForBlueprint("bow_iron", stages)?.Id);
-        Assert.Equal("1-9", progress.CurrentStageId);
-        Assert.Equal(3, progress.BestStars("1-9"));
-        Assert.Equal(1000, progress.BestBaseHp("1-9"));
-        Assert.Equal(120, progress.BestTimeTicks("1-9"));
+        Assert.Equal("1-10", progress.CurrentStageId);
+        Assert.Equal(3, progress.BestStars("1-10"));
+        Assert.Equal(1000, progress.BestBaseHp("1-10"));
+        Assert.Equal(120, progress.BestTimeTicks("1-10"));
     }
 
     [Fact]

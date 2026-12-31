@@ -191,7 +191,7 @@
   "enemies": [
     {
       "id": "raider",
-      "name": "掠袭者",
+      "name": "普通士兵",
       "role": "普通小兵",
       "maxHp": 110,
       "armor": 0,
@@ -302,6 +302,7 @@
       "rangeMilliCells": 1000,
       "aggroRangeMilliCells": 2000,
       "structureDamageMultiplierBp": 15000,
+      "primaryTargets": ["wall", "emplacement", "core"],
       "threatCost": 36,
       "tags": ["melee", "siege", "siege_engine"]
     },
@@ -345,6 +346,7 @@
       "rangeMilliCells": 1200,
       "aggroRangeMilliCells": 2000,
       "structureDamageMultiplierBp": 10000,
+      "primaryTargets": ["wall", "emplacement", "core"],
       "slam": {
         "intervalTicks": 240,
         "telegraphTicks": 30,

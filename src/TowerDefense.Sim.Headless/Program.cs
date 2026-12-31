@@ -8,6 +8,8 @@ var scenario = "recommended";
 var repeats = 1;
 var stageId = "1-1";
 var allStages = false;
+var attackStageId = string.Empty;
+var allAttackStages = false;
 for (var i = 0; i < args.Length; i++)
 {
     if (args[i] == "--scenario" && i + 1 < args.Length)
@@ -18,11 +20,52 @@ for (var i = 0; i < args.Length; i++)
         stageId = args[++i];
     else if (args[i] == "--all-stages")
         allStages = true;
+    else if (args[i] == "--attack-stage" && i + 1 < args.Length)
+        attackStageId = args[++i];
+    else if (args[i] == "--all-attack-stages")
+        allAttackStages = true;
 }
 
 var root = RepoPaths.FindRoot();
 var config = BalanceConfig.Load(Path.Combine(root, "config", "balance.v0.2.json"));
 var stages = StageCatalog.LoadDirectory(Path.Combine(root, "config", "stages"), config);
+var attackDirectory = Path.Combine(root, "config", "attack_stages");
+var attackStages = Directory.Exists(attackDirectory)
+    ? AttackStageCatalog.LoadDirectory(attackDirectory, config)
+    : Array.Empty<AttackStageDef>();
+
+if (allAttackStages || !string.IsNullOrEmpty(attackStageId))
+{
+    if (scenario != "recommended")
+        throw new ArgumentException("Attack stage runs currently support only the recommended scenario.");
+    var candidates = allAttackStages
+        ? attackStages
+        : new[] { attackStages.FirstOrDefault(stage => stage.Id == attackStageId)
+            ?? throw new ArgumentException($"Unknown attack stage '{attackStageId}'. Available: {string.Join(", ", attackStages.Select(s => s.Id))}") };
+    var failed = false;
+    Console.WriteLine($"Attack stages: {candidates.Count}; attack budget total: see per-stage; repeats: {repeats}");
+    foreach (var attack in candidates)
+    {
+        var battleStage = attack.BuildBattleStage(config, attack.RecommendedForce);
+        var attackPlacements = battleStage.RecommendedDefense
+            .Select(p => new Placement { BlueprintId = p.BlueprintId, X = p.X, Y = p.Y })
+            .ToList();
+        var run = RunBattle(config, battleStage, attackPlacements, repeats);
+        var s = run.First;
+        var won = s.BaseHp <= 0;
+        Console.WriteLine(
+            $"{attack.Id} | {attack.Name} | {(won ? "AttackSuccess" : "AttackFailed")} | " +
+            $"core {s.BaseHp}/{s.BaseMaxHp} | {s.Tick / (double)config.TickRateHz:F2}s | " +
+            $"attackers alive {s.AliveEnemies} | killed {s.EnemiesKilled}/{battleStage.Waves.Sum(w => w.Count)} | " +
+            $"spent {attack.GetForceCost(config, attack.RecommendedForce)}/{attack.AttackBudget} | " +
+            $"defenders lost {s.DefendersLost} | walls destroyed {s.WallsDestroyed} | " +
+            $"entry {attack.EntryPoint} | hash {run.FirstHash:X16}" +
+            (repeats > 1 ? $" | determinism {run.Mismatches == 0}" : string.Empty));
+        if (!won || run.Mismatches != 0)
+            failed = true;
+    }
+    return failed ? 1 : 0;
+}
 
 if (allStages)
 {

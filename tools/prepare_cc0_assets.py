@@ -19,7 +19,7 @@ import sys
 from pathlib import Path
 
 try:
-    from PIL import Image
+    from PIL import Image, ImageDraw
 except ImportError as error:  # pragma: no cover - developer convenience
     raise SystemExit("Pillow is required: pip install Pillow") from error
 
@@ -53,6 +53,7 @@ ENEMIES = [
     ("orc", "monsters/orcs/orc_warrior.png"),
     ("shaman", "monsters/goblins/goblin_shaman.png"),
     ("bomber", "monsters/goblins/goblin_bomber.png"),
+    ("standard", "monsters/goblins/goblin_chief.png"),
 ]
 # direction suffix -> (walk row, attack row)
 DIRECTIONS = {"s": (5, 11), "d": (3, 9), "u": (4, 10)}
@@ -148,6 +149,109 @@ def make_iron_wall(stone: Image.Image) -> Image.Image:
         pixels[cx + 1, cy] = (145, 100, 44, 255)
         pixels[cx, cy + 1] = (145, 100, 44, 255)
     return image
+
+
+# Hand-authored siege-engine and banner-bearer accessories, drawn in the same
+# 32 px palette as the RPG Pixel Pack.  The two machines are project-original
+# pixel art so the pack's character-only roster can act as a complete attacker
+# army; all are distributed under the same CC0 dedication.
+SIEGE_SIZE = 48
+SIEGE_OUTLINE = (28, 22, 38, 255)
+SIEGE_DARK_WOOD = (60, 39, 23, 255)
+SIEGE_WOOD = (116, 73, 40, 255)
+SIEGE_LIGHT_WOOD = (164, 108, 62, 255)
+SIEGE_HIGHLIGHT = (210, 154, 91, 255)
+SIEGE_METAL_DARK = (58, 68, 86, 255)
+SIEGE_METAL = (122, 139, 158, 255)
+SIEGE_METAL_LIGHT = (200, 214, 226, 255)
+SIEGE_WHEEL = (54, 43, 38, 255)
+SIEGE_HUB = (186, 148, 94, 255)
+SIEGE_STONE = (156, 169, 184, 255)
+
+
+def _wheel(draw: ImageDraw.ImageDraw, cx: int, cy: int, phase: int) -> None:
+    draw.ellipse((cx - 6, cy - 6, cx + 6, cy + 6), fill=SIEGE_OUTLINE)
+    draw.ellipse((cx - 4, cy - 4, cx + 4, cy + 4), fill=SIEGE_WHEEL)
+    draw.ellipse((cx - 2, cy - 2, cx + 2, cy + 2), fill=SIEGE_HUB)
+    dx = [0, 1, 0, -1][phase % 4]
+    dy = [-1, 0, 1, 0][phase % 4]
+    draw.line((cx, cy, cx + dx * 4, cy + dy * 4), fill=SIEGE_LIGHT_WOOD, width=1)
+
+
+def _beam(draw: ImageDraw.ImageDraw, start, end, inner, width: int = 4) -> None:
+    draw.line((start[0], start[1], end[0], end[1]), fill=SIEGE_OUTLINE, width=width)
+    draw.line((start[0], start[1], end[0], end[1]), fill=inner, width=width - 2)
+
+
+def _catapult_frame(phase: int, attack: bool) -> Image.Image:
+    image = Image.new("RGBA", (SIEGE_SIZE, SIEGE_SIZE), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(image)
+    _wheel(draw, 14, 40, phase)
+    _wheel(draw, 35, 40, phase)
+    draw.rectangle((6, 32, 42, 39), fill=SIEGE_OUTLINE)
+    draw.rectangle((8, 33, 40, 37), fill=SIEGE_WOOD)
+    draw.line((9, 35, 39, 35), fill=SIEGE_DARK_WOOD, width=1)
+    draw.line((21, 33, 21, 37), fill=SIEGE_DARK_WOOD, width=1)
+    draw.line((31, 33, 31, 37), fill=SIEGE_DARK_WOOD, width=1)
+    _beam(draw, (20, 33), (24, 17), SIEGE_LIGHT_WOOD)
+    _beam(draw, (31, 33), (25, 17), SIEGE_WOOD)
+    draw.line((21, 29, 29, 29), fill=SIEGE_OUTLINE, width=2)
+    if attack:
+        end = [(14, 15), (21, 10), (38, 15), (42, 28)][phase]
+        loaded = phase == 0
+    else:
+        end = (14, 15)
+        loaded = True
+    bx, by = end
+    if loaded:
+        draw.rectangle((bx - 4, by - 4, bx + 4, by + 2), fill=SIEGE_OUTLINE)
+        draw.rectangle((bx - 3, by - 3, bx + 3, by), fill=SIEGE_WOOD)
+        draw.rectangle((bx - 2, by - 4, bx + 2, by - 1), fill=SIEGE_OUTLINE)
+        draw.ellipse((bx - 2, by - 5, bx + 2, by - 1), fill=SIEGE_STONE)
+        draw.point((bx - 1, by - 4), fill=SIEGE_METAL_LIGHT)
+    _beam(draw, (25, 31), end, SIEGE_HIGHLIGHT if loaded else SIEGE_LIGHT_WOOD)
+    if attack and phase == 1:
+        draw.ellipse((bx + 7, by - 9, bx + 11, by - 5), fill=SIEGE_OUTLINE)
+        draw.ellipse((bx + 8, by - 8, bx + 10, by - 6), fill=SIEGE_STONE)
+    return image
+
+
+def _ram_frame(phase: int, attack: bool) -> Image.Image:
+    image = Image.new("RGBA", (SIEGE_SIZE, SIEGE_SIZE), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(image)
+    _wheel(draw, 13, 40, phase)
+    _wheel(draw, 36, 40, phase)
+    draw.rectangle((5, 33, 43, 39), fill=SIEGE_OUTLINE)
+    draw.rectangle((7, 34, 41, 37), fill=SIEGE_WOOD)
+    draw.line((8, 36, 40, 36), fill=SIEGE_DARK_WOOD, width=1)
+    for x in (10, 35):
+        draw.rectangle((x, 25, x + 3, 35), fill=SIEGE_OUTLINE)
+        draw.rectangle((x + 1, 26, x + 2, 34), fill=SIEGE_LIGHT_WOOD)
+    offset = [0, 1, 2, 1][phase] if attack else 0
+    log_left, log_right = 12 + offset, 39 + offset
+    draw.rectangle((log_left, 31, log_right, 35), fill=SIEGE_OUTLINE)
+    draw.rectangle((log_left + 1, 32, log_right - 1, 34), fill=SIEGE_LIGHT_WOOD)
+    draw.line((log_left + 2, 33, log_right - 2, 33), fill=SIEGE_HIGHLIGHT, width=1)
+    hx = log_right
+    draw.polygon([(hx, 29), (hx + 5, 30), (hx + 8, 33), (hx + 5, 36), (hx, 37)], fill=SIEGE_OUTLINE)
+    draw.polygon([(hx + 1, 30), (hx + 4, 31), (hx + 6, 33), (hx + 4, 35), (hx + 1, 36)], fill=SIEGE_METAL)
+    draw.line((hx + 2, 31, hx + 4, 32), fill=SIEGE_METAL_LIGHT, width=1)
+    draw.rectangle((hx - 2, 31, hx, 35), fill=SIEGE_METAL_DARK)
+    draw.polygon([(7, 29), (41, 29), (35, 18), (13, 18)], fill=SIEGE_OUTLINE)
+    draw.polygon([(11, 27), (37, 27), (33, 20), (15, 20)], fill=SIEGE_DARK_WOOD)
+    for y in (22, 24, 26):
+        draw.line((14, y, 35, y), fill=SIEGE_WOOD if y == 24 else SIEGE_DARK_WOOD, width=1)
+    draw.line((21, 20, 19, 27), fill=SIEGE_DARK_WOOD, width=1)
+    draw.line((28, 20, 30, 27), fill=SIEGE_DARK_WOOD, width=1)
+    draw.line((16, 21, 34, 21), fill=SIEGE_LIGHT_WOOD, width=1)
+    return image
+
+
+def _siege_strip(frames: list[Image.Image]) -> Image.Image:
+    strip = Image.new("RGBA", (SIEGE_SIZE * len(frames), SIEGE_SIZE), (0, 0, 0, 0))
+    for index, frame in enumerate(frames):
+        strip.alpha_composite(frame, (index * SIEGE_SIZE, 0))
+    return strip
 
 
 def row_strip(sheet: Image.Image, row: int, frames: int) -> Image.Image:
@@ -256,6 +360,44 @@ def main() -> int:
             scale_frames(row_strip(sheet, walk_row, 6), 48).save(dest / f"{prefix}_{direction}_walk.png")
             scale_frames(row_strip(sheet, attack_row, 4), 48).save(dest / f"{prefix}_{direction}_attack.png")
 
+    # The stone golem boss uses a 64x64, 5-column creature sheet: idle, move,
+    # attack, hurt and death rows.  Reuse its four move/attack frames for all
+    # three game facings; the golem itself is front-facing.
+    boss_sheet = read("monsters/bosses/boss_stone_golem.png")
+    def boss_strip(row: int) -> Image.Image:
+        strip = boss_sheet.crop((0, row * 64, 4 * 64, (row + 1) * 64))
+        return strip.resize((4 * 48, 48), NEAREST)
+
+    boss_walk = boss_strip(1)
+    boss_attack = boss_strip(2)
+    for direction in DIRECTIONS:
+        boss_walk.save(dest / f"boss_{direction}_walk.png")
+        boss_attack.save(dest / f"boss_{direction}_attack.png")
+
+    # Custom siege machines with four walk and four attack frames.
+    catapult_frames = [_catapult_frame(phase, attack=False) for phase in range(4)]
+    catapult_attack = [_catapult_frame(phase, attack=True) for phase in range(4)]
+    ram_frames = [_ram_frame(phase, attack=False) for phase in range(4)]
+    ram_attack = [_ram_frame(phase, attack=True) for phase in range(4)]
+    for prefix, walk_frames, attack_frames in [
+        ("catapult", catapult_frames, catapult_attack),
+        ("ram", ram_frames, ram_attack),
+    ]:
+        walk_strip = _siege_strip(walk_frames)
+        attack_strip = _siege_strip(attack_frames)
+        for direction in DIRECTIONS:
+            walk_strip.save(dest / f"{prefix}_{direction}_walk.png")
+            attack_strip.save(dest / f"{prefix}_{direction}_attack.png")
+
+    # A banner accessory so the goblin chief reads as a standard bearer in
+    # battle.  The card icon combines the same two pack images into one badge.
+    copy("animations/props/flag_red.png", "flag_red.png")
+    chief_sheet = read("monsters/goblins/goblin_chief.png")
+    standard_icon = Image.new("RGBA", (40, 32), (0, 0, 0, 0))
+    state_banner = read("furniture/decorations/banner_red.png")
+    standard_icon.alpha_composite(state_banner.resize((22, 22), NEAREST), (0, 2))
+    standard_icon.alpha_composite(row_strip(chief_sheet, 2, 1), (8, 0))
+
     # Blueprint icons from the same sprites.
     fence_tile = remove_green_screen(crop_cell(village, 5, 3))
     fit_icon(fence_tile).save(dest / "icon_wall_wood.png")
@@ -267,6 +409,20 @@ def main() -> int:
     fit_icon(load(dest / "tower_wood_idle.png")).save(dest / "icon_bow_wood.png")
     fit_icon(load(dest / "tower_stone_idle.png")).save(dest / "icon_bow_stone.png")
     fit_icon(load(dest / "tower_iron_idle.png")).save(dest / "icon_bow_iron.png")
+
+    # Attacker icons for the attack picker and the unit encyclopedia.
+    attacker_icon_sources = {
+        "raider": "monsters/goblins/goblin_grunt.png",
+        "shield": "monsters/orcs/orc_warrior.png",
+        "torch": "monsters/goblins/goblin_shaman.png",
+        "engineer": "monsters/goblins/goblin_bomber.png",
+    }
+    for enemy_id, relative in attacker_icon_sources.items():
+        fit_icon(row_strip(read(relative), 0, 1)).save(dest / f"icon_enemy_{enemy_id}.png")
+    fit_icon(standard_icon).save(dest / "icon_enemy_standard_bearer.png")
+    fit_icon(boss_sheet.crop((0, 0, 64, 64))).save(dest / "icon_enemy_boss_vanguard.png")
+    fit_icon(catapult_frames[0]).save(dest / "icon_enemy_catapult.png")
+    fit_icon(ram_frames[0]).save(dest / "icon_enemy_ram.png")
 
     # License copies and a short provenance note travel with the runtime art.
     license_source = pack / "LICENSE"
@@ -293,7 +449,13 @@ def main() -> int:
         "- spearmen: characters/layers/male composed from body, legs, torso, hair,\n"
         "  head, weapon and offhand layers; see SPEAR_* in the prep script\n"
         "- enemies: monsters/goblins/goblin_grunt.png, monsters/orcs/orc_warrior.png,\n"
-        "  monsters/goblins/goblin_shaman.png, monsters/goblins/goblin_bomber.png\n"
+        "  monsters/goblins/goblin_shaman.png, monsters/goblins/goblin_bomber.png,\n"
+        "  monsters/goblins/goblin_chief.png, monsters/bosses/boss_stone_golem.png\n"
+        "- attacker icons and 48 px enemy sheets: generated from the same monster\n"
+        "  frames; goblin_chief is the standard-bearer base\n"
+        "- catapult and ram sprites/icons: project-original pixel art drawn in the\n"
+        "  pack's palette (tools/prepare_cc0_assets.py)\n"
+        "- flag_red: animations/props/flag_red.png (carried by the standard bearer)\n"
         "- trees, well, barrel, crate: environments/props and furniture\n"
         "- fire and torch: animations/fire/campfire.png, animations/torches/torch_stand.png\n"
         "- wall_stone, fence, rock: village/castle tile atlases; green screens keyed\n"

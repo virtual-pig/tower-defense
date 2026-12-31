@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "id": "A-3",
+  "name": "王城决战",
+  "rulesetId": "solo-baseline-v0.2",
+  "description": "第三场进攻：从下方单门进攻王城防线。三档城墙、三档矛兵和三档弓弩台全部在场；普通士兵、盾卫、火把兵、工兵、投石车、攻城锤、旗手和 Boss 都能出战，用整支攻城军攻破王城核心。",
+  "entryPoint": "bottom",
+  "attackBudget": 650,
+  "firstWaveDelayTicks": 40,
+  "maxDurationTicks": 7200,
+  "spawnIntervalTicks": 18,
+  "waveTrigger": {
+    "nextWaveAliveRatioBp": 2000,
+    "nextWaveMaxDelayTicks": 120
+  },
+  "allowedAttackers": ["raider", "shield", "torch", "engineer", "catapult", "ram", "boss_vanguard", "standard_bearer"],
+  "recommendedForce": {
+    "raider": 6, "shield": 3, "torch": 3, "engineer": 3,
+    "catapult": 3, "ram": 3, "boss_vanguard": 2, "standard_bearer": 1
+  },
+  "townDefense": [
+    { "blueprintId": "wall_wood", "x": 6, "y": 12 },
+    { "blueprintId": "wall_stone", "x": 7, "y": 12 },
+    { "blueprintId": "wall_iron", "x": 8, "y": 12 },
+    { "blueprintId": "wall_stone", "x": 9, "y": 12 },
+    { "blueprintId": "wall_wood", "x": 10, "y": 12 },
+    { "blueprintId": "spear_wood", "x": 8, "y": 11 },
+    { "blueprintId": "spear_stone", "x": 7, "y": 11 },
+    { "blueprintId": "spear_iron", "x": 9, "y": 11 },
+    { "blueprintId": "bow_wood", "x": 7, "y": 10 },
+    { "blueprintId": "bow_stone", "x": 8, "y": 10 },
+    { "blueprintId": "bow_iron", "x": 9, "y": 10 }
+  ]
+}

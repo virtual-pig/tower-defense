@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "id": "A-2",
+  "name": "石墙隘口",
+  "rulesetId": "solo-baseline-v0.2",
+  "description": "第二场进攻：从左侧单门进攻一座石木混合防线的隘口。火把兵烧木墙、工兵拆结构、投石车溅射、攻城锤撞墙，旗手为后续部队提供增伤与加速；注意守军矛兵和弓手仍在墙后输出。",
+  "entryPoint": "left",
+  "attackBudget": 300,
+  "firstWaveDelayTicks": 40,
+  "maxDurationTicks": 6000,
+  "spawnIntervalTicks": 18,
+  "waveTrigger": {
+    "nextWaveAliveRatioBp": 2000,
+    "nextWaveMaxDelayTicks": 120
+  },
+  "allowedAttackers": ["raider", "shield", "torch", "engineer", "catapult", "ram", "standard_bearer"],
+  "recommendedForce": {
+    "raider": 4, "shield": 3, "torch": 2, "engineer": 2,
+    "catapult": 2, "ram": 2, "standard_bearer": 1
+  },
+  "townDefense": [
+    { "blueprintId": "wall_wood", "x": 4, "y": 6 },
+    { "blueprintId": "wall_stone", "x": 4, "y": 7 },
+    { "blueprintId": "wall_wood", "x": 4, "y": 8 },
+    { "blueprintId": "wall_stone", "x": 4, "y": 9 },
+    { "blueprintId": "wall_wood", "x": 4, "y": 10 },
+    { "blueprintId": "spear_stone", "x": 5, "y": 7 },
+    { "blueprintId": "spear_wood", "x": 5, "y": 9 },
+    { "blueprintId": "bow_wood", "x": 6, "y": 7 },
+    { "blueprintId": "bow_stone", "x": 6, "y": 9 }
+  ]
+}

@@ -147,6 +147,27 @@ public sealed class BalanceConfig
                 throw new InvalidOperationException($"Enemy {enemy.Id} has invalid range or speed.");
             if (enemy.AggroRangeMilliCells < enemy.RangeMilliCells)
                 throw new InvalidOperationException($"Enemy {enemy.Id} aggro range must be at least its attack range.");
+            if (enemy.SplashRadiusMilliCells < 0 || enemy.SplashRatioBp < 0 || enemy.SplashRatioBp > SimConstants.BasisPoints)
+                throw new InvalidOperationException($"Enemy {enemy.Id} has invalid splash values.");
+            if (enemy.SplashRadiusMilliCells > 0
+                && (enemy.SplashRatioBp == 0
+                    || enemy.SplashTargets.Length == 0
+                    || enemy.SplashTargets.Any(target => target is not ("wall" or "emplacement" or "core"))))
+                throw new InvalidOperationException($"Enemy {enemy.Id} has an incomplete splash definition.");
+            if (enemy.Aura is { } aura
+                && (aura.RadiusMilliCells <= 0
+                    || aura.DamageBonusBp < 0
+                    || aura.SpeedBonusBp < 0
+                    || (aura.DamageBonusBp == 0 && aura.SpeedBonusBp == 0)))
+                throw new InvalidOperationException($"Enemy {enemy.Id} has invalid aura values.");
+            if (enemy.Slam is { } slam
+                && (slam.IntervalTicks <= 0
+                    || slam.TelegraphTicks < 0
+                    || slam.TelegraphTicks >= slam.IntervalTicks
+                    || slam.WallDamageMultiplierBp <= 0
+                    || slam.SpearBehindWallSplashBp < 0
+                    || slam.SpearBehindWallSplashBp > SimConstants.BasisPoints))
+                throw new InvalidOperationException($"Enemy {enemy.Id} has invalid slam values.");
         }
 
         if (!_enemiesById.ContainsKey("raider"))
@@ -341,6 +362,9 @@ public sealed class EnemyDef
     public int AggroRangeMilliCells { get; set; } = 3_000;
     public int MinRangeMilliCells { get; set; }
     public int StructureDamageMultiplierBp { get; set; } = 10_000;
+    public int SplashRadiusMilliCells { get; set; }
+    public int SplashRatioBp { get; set; }
+    public string[] SplashTargets { get; set; } = Array.Empty<string>();
     public int ThreatCost { get; set; }
     public string[] Tags { get; set; } = Array.Empty<string>();
     /// <summary>

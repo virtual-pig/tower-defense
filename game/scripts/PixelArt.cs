@@ -35,9 +35,21 @@ public sealed class PixelArt
         "shaman_u_walk", "shaman_u_attack",
         "bomber_s_walk", "bomber_s_attack", "bomber_d_walk", "bomber_d_attack",
         "bomber_u_walk", "bomber_u_attack",
+        "standard_s_walk", "standard_s_attack", "standard_d_walk", "standard_d_attack",
+        "standard_u_walk", "standard_u_attack",
+        "boss_s_walk", "boss_s_attack", "boss_d_walk", "boss_d_attack",
+        "boss_u_walk", "boss_u_attack",
+        "catapult_s_walk", "catapult_s_attack", "catapult_d_walk", "catapult_d_attack",
+        "catapult_u_walk", "catapult_u_attack",
+        "ram_s_walk", "ram_s_attack", "ram_d_walk", "ram_d_attack",
+        "ram_u_walk", "ram_u_attack",
+        "flag_red",
         "icon_wall_wood", "icon_wall_stone", "icon_spear_wood", "icon_spear_stone",
         "icon_bow_wood", "icon_bow_stone", "icon_bow_iron",
         "icon_wall_iron", "icon_spear_iron",
+        "icon_enemy_raider", "icon_enemy_shield", "icon_enemy_torch", "icon_enemy_engineer",
+        "icon_enemy_catapult", "icon_enemy_ram", "icon_enemy_standard_bearer",
+        "icon_enemy_boss_vanguard",
     };
 
     private static readonly string[] CoreBoardNames =
@@ -52,6 +64,15 @@ public sealed class PixelArt
         "spear_iron_idle", "spear_iron_attack",
         "goblin_s_walk", "goblin_s_attack", "goblin_d_walk", "goblin_d_attack",
         "goblin_u_walk", "goblin_u_attack",
+        "standard_s_walk", "standard_s_attack", "standard_d_walk", "standard_d_attack",
+        "standard_u_walk", "standard_u_attack",
+        "boss_s_walk", "boss_s_attack", "boss_d_walk", "boss_d_attack",
+        "boss_u_walk", "boss_u_attack",
+        "catapult_s_walk", "catapult_s_attack", "catapult_d_walk", "catapult_d_attack",
+        "catapult_u_walk", "catapult_u_attack",
+        "ram_s_walk", "ram_s_attack", "ram_d_walk", "ram_d_attack",
+        "ram_u_walk", "ram_u_attack",
+        "flag_red",
     };
 
     private static readonly Dictionary<string, string> IconFiles = new()
@@ -65,6 +86,14 @@ public sealed class PixelArt
         ["wall_iron"] = "icon_wall_iron",
         ["spear_iron"] = "icon_spear_iron",
         ["bow_iron"] = "icon_bow_iron",
+        ["raider"] = "icon_enemy_raider",
+        ["shield"] = "icon_enemy_shield",
+        ["torch"] = "icon_enemy_torch",
+        ["engineer"] = "icon_enemy_engineer",
+        ["catapult"] = "icon_enemy_catapult",
+        ["ram"] = "icon_enemy_ram",
+        ["standard_bearer"] = "icon_enemy_standard_bearer",
+        ["boss_vanguard"] = "icon_enemy_boss_vanguard",
     };
 
     private readonly string _projectRoot;

@@ -44,7 +44,8 @@ public sealed record EnemySnapshot(
     int LastAttackTick,
     int? TargetDefenderId,
     bool AttackingBase,
-    bool Alive);
+    bool Alive,
+    int SlamChargeTicks = 0);
 
 public sealed record BattleSnapshot(
     int Tick,
@@ -103,6 +104,7 @@ public sealed class BattleSimulation
         public bool PreferHorizontal;
         public bool AttackingBase;
         public int? TargetDefenderId;
+        public int NextSlamTick = -1;
         public int SeenTopologyVersion;
         public int StepPerTick;
     }
@@ -268,7 +270,8 @@ public sealed class BattleSimulation
                     e.LastAttackTick,
                     e.TargetDefenderId,
                     e.AttackingBase,
-                    e.Alive);
+                    e.Alive,
+                    GetSlamChargeTicks(e));
             })
             .ToArray();
 
@@ -526,6 +529,7 @@ public sealed class BattleSimulation
             var enemy = _enemies[i];
             if (!enemy.Alive)
                 continue;
+            UpdateSlamState(enemy);
             UpdateEnemy(enemy);
         }
     }
@@ -534,7 +538,7 @@ public sealed class BattleSimulation
     {
         if (enemy.IsMoving)
         {
-            enemy.MoveProgress += enemy.StepPerTick;
+            enemy.MoveProgress += GetMovementStep(enemy);
             if (enemy.MoveProgress >= SimConstants.MilliCellsPerCell)
             {
                 enemy.Cell = enemy.MoveTarget;
@@ -885,6 +889,7 @@ public sealed class BattleSimulation
         if (_tick < enemy.NextAttackTick)
             return;
 
+        var baseDamage = GetAuraAdjustedDamage(enemy);
         var armor = defender.Def.Armor;
         if (defender.Def.Kind == BuildKind.Spear && HasAdjacentIntactWall(defender))
             armor += defender.Def.GarrisonArmorBonus;
@@ -893,22 +898,30 @@ public sealed class BattleSimulation
         int damage;
         if (enemy.Def.DamageType == "fire")
         {
-            var raw = (int)((long)enemy.Def.DamagePerHit * structureMultiplier / SimConstants.BasisPoints);
+            var raw = (int)((long)baseDamage * structureMultiplier / SimConstants.BasisPoints);
             var fireMultiplier = defender.Def.Kind == BuildKind.Wall ? defender.Def.FireMultiplierBp : SimConstants.BasisPoints;
             damage = CombatMath.FireDamage(raw, fireMultiplier);
         }
         else
         {
             damage = CombatMath.PhysicalDamage(
-                enemy.Def.DamagePerHit,
+                baseDamage,
                 armor,
                 enemy.Def.ArmorPenBp,
                 structureMultiplier);
         }
 
-        defender.Hp -= damage;
+        DamageDefender(defender, damage);
         enemy.LastAttackTick = _tick;
         enemy.NextAttackTick = _tick + enemy.Def.AttackIntervalTicks;
+        ApplySplashDamage(enemy, defender, baseDamage);
+    }
+
+    private void DamageDefender(Defender defender, int damage)
+    {
+        if (!defender.Alive || damage <= 0)
+            return;
+        defender.Hp -= damage;
         if (defender.Hp > 0)
             return;
 
@@ -921,21 +934,176 @@ public sealed class BattleSimulation
             _wallsDestroyed++;
     }
 
+    private int GetAuraAdjustedDamage(Enemy enemy)
+    {
+        var bonus = GetAuraBonusBp(enemy, speed: false);
+        if (bonus <= 0)
+            return enemy.Def.DamagePerHit;
+        return (int)((long)enemy.Def.DamagePerHit * (SimConstants.BasisPoints + bonus) / SimConstants.BasisPoints);
+    }
+
+    private int GetAuraBonusBp(Enemy enemy, bool speed)
+    {
+        var additive = 0;
+        var strongestNonStacking = 0;
+        foreach (var provider in _enemies)
+        {
+            if (!provider.Alive || provider.Id == enemy.Id || provider.Def.Aura is not { } aura)
+                continue;
+            var radiusSquared = (long)aura.RadiusMilliCells * aura.RadiusMilliCells;
+            if (DistanceSquaredMilli(provider.Cell, enemy.Cell) > radiusSquared)
+                continue;
+            var bonus = speed ? aura.SpeedBonusBp : aura.DamageBonusBp;
+            if (aura.Stacks)
+                additive += bonus;
+            else
+                strongestNonStacking = Math.Max(strongestNonStacking, bonus);
+        }
+        return additive + strongestNonStacking;
+    }
+
+    private int GetMovementStep(Enemy enemy)
+    {
+        var bonus = GetAuraBonusBp(enemy, speed: true);
+        if (bonus <= 0)
+            return enemy.StepPerTick;
+        var boosted = (int)((long)enemy.Def.MoveSpeedMilliCellsPerSec
+            * (SimConstants.BasisPoints + bonus)
+            / ((long)_tickRate * SimConstants.BasisPoints));
+        return Math.Max(1, boosted);
+    }
+
+    private void ApplySplashDamage(Enemy enemy, Defender primary, int baseDamage)
+    {
+        if (enemy.Def.SplashRadiusMilliCells <= 0
+            || enemy.Def.SplashRatioBp <= 0
+            || enemy.Def.SplashTargets.Length == 0)
+            return;
+
+        var radiusSquared = (long)enemy.Def.SplashRadiusMilliCells * enemy.Def.SplashRadiusMilliCells;
+        foreach (var defender in _defenders)
+        {
+            if (!defender.Alive || defender.Id == primary.Id)
+                continue;
+            if (!MatchesSplashTarget(defender.Def.Kind, enemy.Def.SplashTargets))
+                continue;
+            if (DistanceSquaredMilli(primary.Cell, defender.Cell) > radiusSquared)
+                continue;
+
+            var armor = defender.Def.Armor;
+            if (defender.Def.Kind == BuildKind.Spear && HasAdjacentIntactWall(defender))
+                armor += defender.Def.GarrisonArmorBonus;
+            var structureMultiplier = defender.IsStructure
+                ? enemy.Def.StructureDamageMultiplierBp
+                : SimConstants.BasisPoints;
+            var combinedMultiplier = (int)((long)structureMultiplier * enemy.Def.SplashRatioBp / SimConstants.BasisPoints);
+            int damage;
+            if (enemy.Def.DamageType == "fire")
+            {
+                var raw = (int)((long)baseDamage * combinedMultiplier / SimConstants.BasisPoints);
+                var fireMultiplier = defender.Def.Kind == BuildKind.Wall
+                    ? defender.Def.FireMultiplierBp
+                    : SimConstants.BasisPoints;
+                damage = CombatMath.FireDamage(raw, fireMultiplier);
+            }
+            else
+            {
+                damage = CombatMath.PhysicalDamage(
+                    baseDamage, armor, enemy.Def.ArmorPenBp, combinedMultiplier);
+            }
+            DamageDefender(defender, damage);
+        }
+    }
+
+    private static bool MatchesSplashTarget(BuildKind kind, string[] targets) => kind switch
+    {
+        BuildKind.Wall => targets.Contains("wall"),
+        BuildKind.Archer => targets.Contains("emplacement"),
+        _ => false,
+    };
+
+    private void UpdateSlamState(Enemy enemy)
+    {
+        if (enemy.Def.Slam is not { } slam)
+            return;
+        Defender? target = enemy.TargetDefenderId is int defenderId
+            ? GetLivingDefender(defenderId)
+            : null;
+        var engagedWithWall = target is not null
+            && target.Def.Kind == BuildKind.Wall
+            && IsEnemyInAttackRange(enemy, target);
+        if (!engagedWithWall)
+        {
+            enemy.NextSlamTick = -1;
+            return;
+        }
+        if (enemy.NextSlamTick < 0)
+        {
+            enemy.NextSlamTick = _tick + slam.IntervalTicks;
+            return;
+        }
+        if (_tick < enemy.NextSlamTick)
+            return;
+
+        var baseDamage = GetAuraAdjustedDamage(enemy);
+        var slamDamage = CombatMath.PhysicalDamage(
+            baseDamage,
+            target!.Def.Armor,
+            enemy.Def.ArmorPenBp,
+            slam.WallDamageMultiplierBp);
+        var spearVictims = new List<Defender>();
+        foreach (var defender in _defenders)
+        {
+            if (!defender.Alive || defender.Def.Kind != BuildKind.Spear)
+                continue;
+            if (Math.Abs(defender.Cell.X - target.Cell.X) + Math.Abs(defender.Cell.Y - target.Cell.Y) != 1)
+                continue;
+            spearVictims.Add(defender);
+        }
+
+        DamageDefender(target, slamDamage);
+        var splashMultiplier = (int)((long)slam.WallDamageMultiplierBp
+            * slam.SpearBehindWallSplashBp / SimConstants.BasisPoints);
+        foreach (var spear in spearVictims)
+        {
+            if (!spear.Alive)
+                continue;
+            var armor = spear.Def.Armor
+                + (HasAdjacentIntactWall(spear) ? spear.Def.GarrisonArmorBonus : 0);
+            var splashDamage = CombatMath.PhysicalDamage(
+                baseDamage,
+                armor,
+                enemy.Def.ArmorPenBp,
+                splashMultiplier);
+            DamageDefender(spear, splashDamage);
+        }
+        enemy.NextSlamTick = _tick + slam.IntervalTicks;
+    }
+
+    private int GetSlamChargeTicks(Enemy enemy)
+    {
+        if (enemy.Def.Slam is not { } slam || enemy.NextSlamTick < 0)
+            return 0;
+        var remaining = enemy.NextSlamTick - _tick;
+        return remaining > 0 && remaining <= slam.TelegraphTicks ? remaining : 0;
+    }
+
     private void TryAttackBase(Enemy enemy)
     {
         if (_tick < enemy.NextAttackTick)
             return;
 
+        var baseDamage = GetAuraAdjustedDamage(enemy);
         int damage;
         if (enemy.Def.DamageType == "fire")
         {
-            var raw = (int)((long)enemy.Def.DamagePerHit * enemy.Def.StructureDamageMultiplierBp / SimConstants.BasisPoints);
+            var raw = (int)((long)baseDamage * enemy.Def.StructureDamageMultiplierBp / SimConstants.BasisPoints);
             damage = CombatMath.FireDamage(raw, _config.Core.FireMultiplierBp);
         }
         else
         {
             damage = CombatMath.PhysicalDamage(
-                enemy.Def.DamagePerHit,
+                baseDamage,
                 _config.Core.Armor,
                 enemy.Def.ArmorPenBp,
                 enemy.Def.StructureDamageMultiplierBp);
@@ -1026,6 +1194,8 @@ public sealed class BattleSimulation
             hash.Add(enemy.MoveProgress);
             hash.Add(enemy.NextAttackTick);
             hash.Add(enemy.LastAttackTick);
+            if (enemy.Def.Slam is not null)
+                hash.Add(enemy.NextSlamTick);
             hash.Add(enemy.AttackingBase ? 1 : 0);
             hash.Add(enemy.TargetDefenderId ?? -1);
             hash.Add(enemy.PathIndex);

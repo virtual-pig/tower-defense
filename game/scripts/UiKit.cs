@@ -83,7 +83,7 @@ public static class UiKit
         return label;
     }
 
-    public static void ApplyButtonTheme(Button button, bool primary, int fontSize = 14, float minHeight = 42)
+    public static void ApplyButtonTheme(Button button, bool primary, int fontSize = 14, float minHeight = 42, float marginH = 10)
     {
         button.CustomMinimumSize = new Vector2(0, minHeight);
         button.AddThemeFontSizeOverride("font_size", PixelFontSize(fontSize));
@@ -97,11 +97,11 @@ public static class UiKit
         var hoverPressedBg = primary ? Hex("B78A3E") : Hex("2D7F86");
         var hoverPressedBorder = primary ? Hex("B78A3E") : Hex("2D7F86");
 
-        button.AddThemeStyleboxOverride("normal", Flat(normalBg, normalBorder, 9, 1, 10, 5));
-        button.AddThemeStyleboxOverride("hover", Flat(hoverBg, hoverBorder, 9, 1, 10, 5));
-        button.AddThemeStyleboxOverride("pressed", Flat(pressedBg, pressedBorder, 9, 2, 10, 5));
-        button.AddThemeStyleboxOverride("hover_pressed", Flat(hoverPressedBg, hoverPressedBorder, 9, 2, 10, 5));
-        button.AddThemeStyleboxOverride("disabled", Flat(Hex("E8E2D7"), Hex("DCD4C7"), 9, 1, 10, 5));
+        button.AddThemeStyleboxOverride("normal", Flat(normalBg, normalBorder, 9, 1, marginH, 5));
+        button.AddThemeStyleboxOverride("hover", Flat(hoverBg, hoverBorder, 9, 1, marginH, 5));
+        button.AddThemeStyleboxOverride("pressed", Flat(pressedBg, pressedBorder, 9, 2, marginH, 5));
+        button.AddThemeStyleboxOverride("hover_pressed", Flat(hoverPressedBg, hoverPressedBorder, 9, 2, marginH, 5));
+        button.AddThemeStyleboxOverride("disabled", Flat(Hex("E8E2D7"), Hex("DCD4C7"), 9, 1, marginH, 5));
         button.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
 
         var normalText = primary ? Palette.Navy : Palette.Ink;

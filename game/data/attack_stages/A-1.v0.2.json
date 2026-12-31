@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "id": "A-1",
+  "name": "边关试攻",
+  "rulesetId": "solo-baseline-v0.2",
+  "description": "第一场进攻：从右侧单门进攻一座边关小镇。镇里只有五格木墙、一名木矛兵和一座猎弓台；用普通士兵、盾卫、火把兵、工兵和投石车练习攻城节奏。",
+  "entryPoint": "right",
+  "attackBudget": 140,
+  "firstWaveDelayTicks": 40,
+  "maxDurationTicks": 4800,
+  "spawnIntervalTicks": 16,
+  "waveTrigger": {
+    "nextWaveAliveRatioBp": 2000,
+    "nextWaveMaxDelayTicks": 120
+  },
+  "allowedAttackers": ["raider", "shield", "torch", "engineer", "catapult"],
+  "recommendedForce": { "raider": 6, "shield": 2, "torch": 2, "engineer": 1, "catapult": 1 },
+  "townDefense": [
+    { "blueprintId": "wall_wood", "x": 12, "y": 6 },
+    { "blueprintId": "wall_wood", "x": 12, "y": 7 },
+    { "blueprintId": "wall_wood", "x": 12, "y": 8 },
+    { "blueprintId": "wall_wood", "x": 12, "y": 9 },
+    { "blueprintId": "wall_wood", "x": 12, "y": 10 },
+    { "blueprintId": "spear_wood", "x": 11, "y": 8 },
+    { "blueprintId": "bow_wood", "x": 10, "y": 8 }
+  ]
+}

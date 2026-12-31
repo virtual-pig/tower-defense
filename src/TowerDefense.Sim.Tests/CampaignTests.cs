@@ -5,12 +5,12 @@ namespace TowerDefense.Sim.Tests;
 public sealed class CampaignTests
 {
     [Fact]
-    public void CatalogLoadsNineOrderedStages()
+    public void CatalogLoadsTenOrderedStages()
     {
         var (_, stages) = TestFixtures.LoadCampaign();
 
         Assert.Equal(
-            new[] { "1-1", "1-2", "1-3", "1-4", "1-5", "1-6", "1-7", "1-8", "1-9" },
+            new[] { "1-1", "1-2", "1-3", "1-4", "1-5", "1-6", "1-7", "1-8", "1-9", "1-10" },
             stages.Select(stage => stage.Id).ToArray());
         Assert.Equal("bottom", stages.Single(stage => stage.Id == "1-3").EntryPoint);
         Assert.Equal("left", stages.Single(stage => stage.Id == "1-4").EntryPoint);
@@ -34,7 +34,7 @@ public sealed class CampaignTests
             Assert.True(snapshot.BaseHp >= 800, $"{stage.Id} reference defense dropped below 3-star base HP: {snapshot.BaseHp}.");
             Assert.True(snapshot.DeploymentSpent <= stage.DeploymentBudget, $"{stage.Id} overspent its deployment budget.");
             Assert.Equal(stage.Waves.Count, snapshot.WavesStarted);
-            Assert.InRange(stage.Waves.Count, 5, 9);
+            Assert.InRange(stage.Waves.Count, 5, 10);
             Assert.Equal(stage.Waves.Sum(w => w.Count), snapshot.EnemiesKilled);
         }
     }
@@ -75,6 +75,36 @@ public sealed class CampaignTests
         Assert.Equal(new[] { "spear_iron" }, stage17.UnlockRewards);
         Assert.Equal(new[] { "bow_iron" }, stage18.UnlockRewards);
         Assert.Empty(stage19.UnlockRewards);
+    }
+
+    [Fact]
+    public void CompleteDefenseStageUsesEveryDefenderAndEveryAttacker()
+    {
+        var (_, stages) = TestFixtures.LoadCampaign();
+        var stage110 = stages.Single(stage => stage.Id == "1-10");
+        var usedBlueprints = stage110.RecommendedDefense.Select(p => p.BlueprintId).Distinct().ToArray();
+        var usedAttackers = stage110.Waves.Select(w => w.EnemyId).Distinct().ToArray();
+
+        Assert.Equal(9, usedBlueprints.Length);
+        Assert.Contains("wall_wood", usedBlueprints);
+        Assert.Contains("wall_stone", usedBlueprints);
+        Assert.Contains("wall_iron", usedBlueprints);
+        Assert.Contains("spear_wood", usedBlueprints);
+        Assert.Contains("spear_stone", usedBlueprints);
+        Assert.Contains("spear_iron", usedBlueprints);
+        Assert.Contains("bow_wood", usedBlueprints);
+        Assert.Contains("bow_stone", usedBlueprints);
+        Assert.Contains("bow_iron", usedBlueprints);
+        Assert.Equal(8, usedAttackers.Length);
+        Assert.Contains("raider", usedAttackers);
+        Assert.Contains("shield", usedAttackers);
+        Assert.Contains("torch", usedAttackers);
+        Assert.Contains("engineer", usedAttackers);
+        Assert.Contains("catapult", usedAttackers);
+        Assert.Contains("ram", usedAttackers);
+        Assert.Contains("standard_bearer", usedAttackers);
+        Assert.Contains("boss_vanguard", usedAttackers);
+        Assert.Empty(stage110.UnlockRewards);
     }
 
     [Fact]

@@ -3,8 +3,16 @@ param(
     [string]$Scenario = 'recommended',
     [int]$Repeats = 1,
     [string]$Stage = '',
-    [switch]$AllStages
+    [switch]$AllStages,
+    [string]$AttackStage = '',
+    [switch]$AllAttackStages
 )
+
+if ($AllAttackStages -and $AllStages) { throw 'Use either -AllAttackStages or -AllStages, not both.' }
+if ($AllAttackStages -and $AttackStage) { throw 'Use either -AllAttackStages or -AttackStage, not both.' }
+if (($AllAttackStages -or $AttackStage) -and $Scenario -ne 'recommended') {
+    throw 'Attack stages currently run only with the recommended force.'
+}
 
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $dotnetRoot = Join-Path $root '.tools\dotnet'
@@ -24,7 +32,13 @@ $env:DOTNET_NOLOGO = '1'
 
 $project = Join-Path $root 'src\TowerDefense.Sim.Headless\TowerDefense.Sim.Headless.csproj'
 $cliArgs = @('--scenario', $Scenario, '--repeats', $Repeats)
-if ($AllStages) {
+if ($AllAttackStages) {
+    $cliArgs += '--all-attack-stages'
+}
+elseif ($AttackStage) {
+    $cliArgs += @('--attack-stage', $AttackStage)
+}
+elseif ($AllStages) {
     $cliArgs += '--all-stages'
 }
 elseif ($Stage) {

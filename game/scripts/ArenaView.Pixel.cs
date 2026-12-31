@@ -1093,6 +1093,18 @@ public partial class ArenaView
         var scale = PixelEnemyScale(enemy.EnemyId);
         var relativeScale = scale / 1.667f;
         DrawPixelShadow(new Vector2(center.X, center.Y + 22f), 18f * relativeScale, 7f * relativeScale, 0.42f);
+        if (enemy.SlamChargeTicks > 0)
+        {
+            // Boss wall-slam telegraph: a pulsing red ground ring during the
+            // final 1.5 seconds before the blow lands.
+            var pulse = 0.55f + 0.35f * Mathf.Sin((float)_pixelClock * 18f + enemy.Id);
+            DrawSetTransform(new Vector2(center.X, center.Y + 22f), 0f, new Vector2(1f, 0.42f));
+            DrawArc(Vector2.Zero, 46f + 6f * pulse, 0f, Mathf.Tau, 40,
+                new Color(1f, 0.30f, 0.20f, pulse), 4f, false);
+            DrawArc(Vector2.Zero, 58f + 4f * pulse, 0f, Mathf.Tau, 40,
+                new Color(1f, 0.63f, 0.25f, pulse * 0.8f), 2f, false);
+            DrawSetTransform(Vector2.Zero, 0f, Vector2.One);
+        }
 
         var facing = _pixelEnemyFacing.TryGetValue(enemy.Id, out var f) ? f.ToLowerInvariant() : "s";
         var attacking = enemy.LastAttackTick >= 0
@@ -1103,6 +1115,10 @@ public partial class ArenaView
             "shield" => "orc",
             "torch" => "shaman",
             "engineer" => "bomber",
+            "standard_bearer" => "standard",
+            "catapult" => "catapult",
+            "ram" => "ram",
+            "boss_vanguard" => "boss",
             _ => "goblin",
         };
         var textureName = $"{prefix}_{facing}_{(attacking ? "attack" : "walk")}";
@@ -1117,6 +1133,21 @@ public partial class ArenaView
         var size = Mathf.Round(48f * scale);
         var rect = new Rect2(center.X - size * 0.5f, bottom - size, size, size);
         var source = new Rect2(frame * 48, 0, 48, 48);
+        if (enemy.EnemyId == "standard_bearer")
+        {
+            var flag = PixelArt.Get("flag_red");
+            if (flag is not null)
+            {
+                var flagFrame = (int)(tick / 5f + enemy.Id) % 4;
+                var wave = Mathf.Sin((float)tick * 0.22f + enemy.Id) * 1.5f;
+                var flagRect = new Rect2(
+                    center.X - size * 0.95f + wave,
+                    bottom - size * 1.16f,
+                    size * 0.62f,
+                    size * 1.16f);
+                DrawTextureRectRegion(flag, flagRect, new Rect2(flagFrame * 32, 0, 32, 64));
+            }
+        }
         DrawTextureRectRegion(texture, rect, source);
         if (_pixelEnemyFlash.TryGetValue(enemy.Id, out var until) && until > _pixelClock)
         {

@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "id": "1-7",
+  "name": "铁壁试炼",
+  "rulesetId": "solo-baseline-v0.2",
+  "description": "第七关：左侧与下方双门进攻，铁墙首次可用。铁墙耐久 2000、护甲 55、火焰 ×0.8，但每格要 140 部署点；把铁墙放在压力最大的一路，再用矛兵稳住墙后火力。",
+  "deploymentBudget": 720,
+  "entryPoint": "left",
+  "firstWaveDelayTicks": 60,
+  "maxDurationTicks": 9600,
+  "waveTrigger": {
+    "nextWaveAliveRatioBp": 2000,
+    "nextWaveMaxDelayTicks": 360
+  },
+  "waves": [
+    { "wave": 1, "enemyId": "raider", "count": 6, "spawnIntervalTicks": 12, "entryPoint": "left" },
+    { "wave": 2, "enemyId": "raider", "count": 6, "spawnIntervalTicks": 12, "entryPoint": "bottom" },
+    { "wave": 3, "enemyId": "shield", "count": 4, "spawnIntervalTicks": 18, "entryPoint": "bottom" },
+    { "wave": 4, "enemyId": "torch", "count": 4, "spawnIntervalTicks": 15, "entryPoint": "left" },
+    { "wave": 5, "enemyId": "engineer", "count": 4, "spawnIntervalTicks": 15, "entryPoint": "left" },
+    { "wave": 6, "enemyId": "torch", "count": 5, "spawnIntervalTicks": 15, "entryPoint": "bottom" },
+    { "wave": 7, "enemyId": "shield", "count": 5, "spawnIntervalTicks": 18, "entryPoint": "left" }
+  ],
+  "recommendedDefense": [
+    { "blueprintId": "wall_wood", "x": 4, "y": 6 },
+    { "blueprintId": "wall_wood", "x": 4, "y": 7 },
+    { "blueprintId": "wall_iron", "x": 4, "y": 8 },
+    { "blueprintId": "wall_wood", "x": 4, "y": 9 },
+    { "blueprintId": "wall_wood", "x": 4, "y": 10 },
+    { "blueprintId": "spear_stone", "x": 5, "y": 7 },
+    { "blueprintId": "spear_stone", "x": 5, "y": 9 },
+    { "blueprintId": "bow_wood", "x": 6, "y": 7 },
+    { "blueprintId": "bow_wood", "x": 6, "y": 9 },
+    { "blueprintId": "wall_wood", "x": 6, "y": 12 },
+    { "blueprintId": "wall_wood", "x": 7, "y": 12 },
+    { "blueprintId": "wall_iron", "x": 8, "y": 12 },
+    { "blueprintId": "wall_wood", "x": 9, "y": 12 },
+    { "blueprintId": "wall_wood", "x": 10, "y": 12 },
+    { "blueprintId": "spear_stone", "x": 7, "y": 11 },
+    { "blueprintId": "spear_stone", "x": 9, "y": 11 },
+    { "blueprintId": "bow_wood", "x": 7, "y": 10 },
+    { "blueprintId": "bow_wood", "x": 9, "y": 10 }
+  ],
+  "unlockRewards": ["spear_iron"]
+}

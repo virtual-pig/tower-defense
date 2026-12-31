@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "id": "1-9",
+  "name": "床弩守关",
+  "rulesetId": "solo-baseline-v0.2",
+  "description": "第九关：左侧与下方双门进攻，床弩台首次可用。床弩台射程 6 格、最小射程 1.5 格，单发贯穿最多 3 个敌人（100% / 70% / 50%），对攻城器械 ×1.5；放在同一直线上能放大贯穿收益，近身则要靠矛兵和铁墙保护。",
+  "deploymentBudget": 1120,
+  "entryPoint": "left",
+  "firstWaveDelayTicks": 60,
+  "maxDurationTicks": 12000,
+  "waveTrigger": {
+    "nextWaveAliveRatioBp": 2000,
+    "nextWaveMaxDelayTicks": 360
+  },
+  "waves": [
+    { "wave": 1, "enemyId": "raider", "count": 8, "spawnIntervalTicks": 12, "entryPoint": "left" },
+    { "wave": 2, "enemyId": "shield", "count": 5, "spawnIntervalTicks": 18, "entryPoint": "bottom" },
+    { "wave": 3, "enemyId": "torch", "count": 5, "spawnIntervalTicks": 15, "entryPoint": "left" },
+    { "wave": 4, "enemyId": "engineer", "count": 5, "spawnIntervalTicks": 15, "entryPoint": "bottom" },
+    { "wave": 5, "enemyId": "shield", "count": 6, "spawnIntervalTicks": 18, "entryPoint": "left" },
+    { "wave": 6, "enemyId": "raider", "count": 8, "spawnIntervalTicks": 12, "entryPoint": "bottom" },
+    { "wave": 7, "enemyId": "torch", "count": 6, "spawnIntervalTicks": 15, "entryPoint": "left" },
+    { "wave": 8, "enemyId": "engineer", "count": 6, "spawnIntervalTicks": 15, "entryPoint": "bottom" },
+    { "wave": 9, "enemyId": "shield", "count": 8, "spawnIntervalTicks": 18, "entryPoint": "left" }
+  ],
+  "recommendedDefense": [
+    { "blueprintId": "wall_wood", "x": 4, "y": 6 },
+    { "blueprintId": "wall_wood", "x": 4, "y": 7 },
+    { "blueprintId": "wall_iron", "x": 4, "y": 8 },
+    { "blueprintId": "wall_wood", "x": 4, "y": 9 },
+    { "blueprintId": "wall_wood", "x": 4, "y": 10 },
+    { "blueprintId": "spear_iron", "x": 5, "y": 7 },
+    { "blueprintId": "spear_iron", "x": 5, "y": 9 },
+    { "blueprintId": "bow_wood", "x": 6, "y": 7 },
+    { "blueprintId": "bow_wood", "x": 6, "y": 9 },
+    { "blueprintId": "bow_iron", "x": 6, "y": 8 },
+    { "blueprintId": "wall_wood", "x": 6, "y": 12 },
+    { "blueprintId": "wall_wood", "x": 7, "y": 12 },
+    { "blueprintId": "wall_iron", "x": 8, "y": 12 },
+    { "blueprintId": "wall_wood", "x": 9, "y": 12 },
+    { "blueprintId": "wall_wood", "x": 10, "y": 12 },
+    { "blueprintId": "spear_iron", "x": 7, "y": 11 },
+    { "blueprintId": "spear_iron", "x": 9, "y": 11 },
+    { "blueprintId": "bow_wood", "x": 7, "y": 10 },
+    { "blueprintId": "bow_wood", "x": 9, "y": 10 },
+    { "blueprintId": "bow_iron", "x": 8, "y": 10 }
+  ],
+  "unlockRewards": []
+}

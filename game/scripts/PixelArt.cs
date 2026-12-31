@@ -20,11 +20,13 @@ public sealed class PixelArt
         "ground_grass_0", "ground_grass_1", "ground_grass_2", "ground_grass_3",
         "ground_dirt_0", "ground_dirt_1",
         "ground_stone_0", "ground_stone_1", "ground_stone_2", "ground_stone_3",
-        "keep", "fence", "wall_stone",
+        "keep", "fence", "wall_stone", "wall_iron",
         "tree_broad", "tree_round", "tree_pine", "tree_small", "rock",
         "barrel", "crate", "flowers", "fire", "torch",
-        "tower_wood_idle", "tower_stone_idle", "archer_idle", "archer_attack",
+        "tower_wood_idle", "tower_stone_idle", "tower_iron_idle",
+        "archer_idle", "archer_attack",
         "spear_wood_idle", "spear_wood_attack", "spear_stone_idle", "spear_stone_attack",
+        "spear_iron_idle", "spear_iron_attack",
         "goblin_s_walk", "goblin_s_attack", "goblin_d_walk", "goblin_d_attack",
         "goblin_u_walk", "goblin_u_attack",
         "orc_s_walk", "orc_s_attack", "orc_d_walk", "orc_d_attack",
@@ -34,7 +36,8 @@ public sealed class PixelArt
         "bomber_s_walk", "bomber_s_attack", "bomber_d_walk", "bomber_d_attack",
         "bomber_u_walk", "bomber_u_attack",
         "icon_wall_wood", "icon_wall_stone", "icon_spear_wood", "icon_spear_stone",
-        "icon_bow_wood", "icon_bow_stone",
+        "icon_bow_wood", "icon_bow_stone", "icon_bow_iron",
+        "icon_wall_iron", "icon_spear_iron",
     };
 
     private static readonly string[] CoreBoardNames =
@@ -42,9 +45,11 @@ public sealed class PixelArt
         "ground_grass_0", "ground_grass_1", "ground_grass_2", "ground_grass_3",
         "ground_dirt_0", "ground_dirt_1",
         "ground_stone_0", "ground_stone_1", "ground_stone_2", "ground_stone_3",
-        "keep", "fence", "wall_stone",
-        "tower_wood_idle", "tower_stone_idle", "archer_idle", "archer_attack",
+        "keep", "fence", "wall_stone", "wall_iron",
+        "tower_wood_idle", "tower_stone_idle", "tower_iron_idle",
+        "archer_idle", "archer_attack",
         "spear_wood_idle", "spear_wood_attack", "spear_stone_idle", "spear_stone_attack",
+        "spear_iron_idle", "spear_iron_attack",
         "goblin_s_walk", "goblin_s_attack", "goblin_d_walk", "goblin_d_attack",
         "goblin_u_walk", "goblin_u_attack",
     };
@@ -57,6 +62,9 @@ public sealed class PixelArt
         ["spear_stone"] = "icon_spear_stone",
         ["bow_wood"] = "icon_bow_wood",
         ["bow_stone"] = "icon_bow_stone",
+        ["wall_iron"] = "icon_wall_iron",
+        ["spear_iron"] = "icon_spear_iron",
+        ["bow_iron"] = "icon_bow_iron",
     };
 
     private readonly string _projectRoot;

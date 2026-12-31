@@ -9,16 +9,18 @@ Prepared by tools/prepare_cc0_assets.py from one pack:
 - ground_dirt_*: environments/tilesets/forest.png (row 3, columns 0-1)
 - ground_stone_*: environments/tilesets/castle.png (row 0, columns 0-3)
 - keep: buildings/castles/castle_royal.png
-- towers: buildings/wizard_towers/tower_druid.png, tower_arcane.png
+- towers: buildings/wizard_towers/tower_druid.png, tower_arcane.png,
+  tower_frost.png
 - archer: characters/presets/ranger/ranger_woodland_male.png
 - spearmen: characters/layers/male composed from body, legs, torso, hair,
-  weapon and offhand layers; see SPEAR_* in the prep script
+  head, weapon and offhand layers; see SPEAR_* in the prep script
 - enemies: monsters/goblins/goblin_grunt.png, monsters/orcs/orc_warrior.png,
   monsters/goblins/goblin_shaman.png, monsters/goblins/goblin_bomber.png
 - trees, well, barrel, crate: environments/props and furniture
 - fire and torch: animations/fire/campfire.png, animations/torches/torch_stand.png
 - wall_stone, fence, rock: village/castle tile atlases; green screens keyed
   out and wall tiles resized for the 44 px game grid
+- wall_iron: wall_stone cooled to steel and given brass rivets
 - flowers: environments/tilesets/forest.png (decorated base tile with mushrooms)
 
 All modifications of the CC0 art remain public domain.

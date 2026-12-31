@@ -373,18 +373,85 @@ public sealed class BattleSimulation
             if (target is null)
                 continue;
 
-            var structureMultiplier = defender.Def.Kind == BuildKind.Archer && target.Def.Tags.Contains("siege")
-                ? defender.Def.SiegeDamageMultiplierBp
-                : SimConstants.BasisPoints;
-            var damage = CombatMath.PhysicalDamage(
-                defender.Def.DamagePerHit,
-                target.Def.Armor,
-                defender.Def.ArmorPenBp,
-                structureMultiplier);
-            ApplyDamageToEnemy(target, damage, defender.Def.Kind);
+            var targets = defender.Def.PierceCount > 1
+                ? FindPiercingTargets(defender, target)
+                : new List<Enemy> { target };
+            for (var i = 0; i < targets.Count; i++)
+            {
+                var hit = targets[i];
+                var falloff = defender.Def.PierceFalloffBp.Length > i
+                    ? defender.Def.PierceFalloffBp[i]
+                    : SimConstants.BasisPoints;
+                // Strong/bed crossbows get their bonus only against actual
+                // siege engines.  Engineers keep the "siege" role tag but are
+                // deliberately not marked "siege_engine".
+                var siegeMultiplier = defender.Def.Kind == BuildKind.Archer && IsSiegeEngine(hit)
+                    ? defender.Def.SiegeDamageMultiplierBp
+                    : SimConstants.BasisPoints;
+                var combinedMultiplier = (int)((long)falloff * siegeMultiplier / SimConstants.BasisPoints);
+                var damage = CombatMath.PhysicalDamage(
+                    defender.Def.DamagePerHit,
+                    hit.Def.Armor,
+                    defender.Def.ArmorPenBp,
+                    combinedMultiplier);
+                ApplyDamageToEnemy(hit, damage, defender.Def.Kind);
+            }
             defender.LastAttackTick = _tick;
             defender.NextAttackTick = _tick + defender.Def.AttackIntervalTicks;
         }
+    }
+
+    private static bool IsSiegeEngine(Enemy enemy) =>
+        enemy.Def.Tags.Contains("siege_engine");
+
+    /// <summary>
+    /// Returns the primary target followed by up to PierceCount-1 additional
+    /// living enemies on the 0.6-cell-wide forward ray.  Targets are ordered by
+    /// distance from the defender, then entity id, matching the damage falloff
+    /// order of the bed crossbow.
+    /// </summary>
+    private List<Enemy> FindPiercingTargets(Defender defender, Enemy primary)
+    {
+        var result = new List<Enemy> { primary };
+        var extra = new List<Enemy>();
+        foreach (var enemy in _enemies)
+        {
+            if (!enemy.Alive || enemy.Id == primary.Id)
+                continue;
+            if (!IsInDefenderRange(defender, enemy))
+                continue;
+            if (!IsOnPiercingLine(defender.Cell, primary.Cell, enemy.Cell))
+                continue;
+            extra.Add(enemy);
+        }
+        extra.Sort((a, b) =>
+        {
+            var distance = DistanceSquaredMilli(defender.Cell, a.Cell)
+                .CompareTo(DistanceSquaredMilli(defender.Cell, b.Cell));
+            return distance != 0 ? distance : a.Id.CompareTo(b.Id);
+        });
+        var allowed = Math.Clamp(defender.Def.PierceCount, 1, Math.Max(1, defender.Def.PierceFalloffBp.Length));
+        result.AddRange(extra.Take(allowed - 1));
+        return result;
+    }
+
+    private static bool IsOnPiercingLine(GridPos origin, GridPos primary, GridPos candidate)
+    {
+        long dx = primary.X - origin.X;
+        long dy = primary.Y - origin.Y;
+        long cx = candidate.X - origin.X;
+        long cy = candidate.Y - origin.Y;
+        if (dx == 0 && dy == 0)
+            return false;
+        // Only enemies in front of the defender can be on the piercing ray.
+        if (dx * cx + dy * cy <= 0)
+            return false;
+        var cross = dx * cy - dy * cx;
+        var halfWidth = (long)SimConstants.LinePierceHalfWidthMilliCells;
+        // Perpendicular distance in cells = |cross| / sqrt(dx^2 + dy^2).
+        // Compare its square to the squared 0.3-cell half-width without floats.
+        return cross * cross * 1_000_000L
+            <= halfWidth * halfWidth * (dx * dx + dy * dy);
     }
 
     private Enemy? FindDefenderTarget(Defender defender)

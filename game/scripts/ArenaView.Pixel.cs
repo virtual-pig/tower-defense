@@ -936,18 +936,16 @@ public partial class ArenaView
     {
         var center = CellCenter(cell);
         var bottom = (cell.Y + 1) * CellSize;
-        if (def.Id.Contains("stone", StringComparison.Ordinal))
+        if (def.Tier >= 2)
         {
-            var stone = PixelArt!.Get("wall_stone");
-            var tint = def.Id.Contains("iron", StringComparison.Ordinal)
-                ? new Color(0.68f, 0.80f, 0.92f, 1f)
-                : Colors.White;
+            var wallName = def.Tier >= 3 ? "wall_iron" : "wall_stone";
+            var stone = PixelArt!.Get(wallName);
             var rect = new Rect2(cell.X * CellSize + 1f, cell.Y * CellSize + 1f, CellSize - 2f, CellSize - 2f);
             DrawPixelShadow(new Vector2(center.X + 2f, bottom + 2f), 24f, 7f, 0.34f);
             if (stone is not null)
-                DrawTextureRect(stone, rect, false, tint);
+                DrawTextureRect(stone, rect, false);
             if (flash && stone is not null)
-                DrawTextureRect(PixelArt.GetWhite("wall_stone") ?? stone, rect, false, new Color(1, 1, 1, 0.58f));
+                DrawTextureRect(PixelArt.GetWhite(wallName) ?? stone, rect, false, new Color(1, 1, 1, 0.58f));
         }
         else
         {
@@ -997,8 +995,7 @@ public partial class ArenaView
         var bottom = (cell.Y + 1) * CellSize - 2f;
         DrawPixelShadow(new Vector2(center.X + 1f, bottom - 2f), 17f, 5f, 0.38f);
 
-        var stone = def.Id.Contains("stone", StringComparison.Ordinal);
-        var prefix = stone ? "spear_stone" : "spear_wood";
+        var prefix = def.Tier >= 3 ? "spear_iron" : def.Tier == 2 ? "spear_stone" : "spear_wood";
         var attacking = lastAttackTick >= 0 && tick - lastAttackTick >= 0 && tick - lastAttackTick < 5;
         var textureName = attacking ? prefix + "_attack" : prefix + "_idle";
         var texture = PixelArt!.Get(textureName);
@@ -1039,8 +1036,7 @@ public partial class ArenaView
         var bottom = cellBottom + 8f;
         DrawPixelShadow(new Vector2(center.X + 2f, cellBottom + 17f), 31f, 11f, 0.40f);
 
-        var stone = def.Id.Contains("stone", StringComparison.Ordinal);
-        var towerName = stone ? "tower_stone_idle" : "tower_wood_idle";
+        var towerName = def.Tier >= 3 ? "tower_iron_idle" : def.Tier == 2 ? "tower_stone_idle" : "tower_wood_idle";
         var tower = PixelArt!.Get(towerName);
         if (tower is not null)
         {
@@ -1171,7 +1167,7 @@ public partial class ArenaView
             var width = def.Kind == BuildKind.Archer ? 30f : 32f;
             var color = def.Kind switch
             {
-                BuildKind.Wall => def.Id.Contains("stone") ? Palette.Hex("C6CBDA") : Palette.Hex("E3AE63"),
+                BuildKind.Wall => def.Tier >= 3 ? Palette.Hex("7FA9BE") : def.Tier == 2 ? Palette.Hex("C6CBDA") : Palette.Hex("E3AE63"),
                 BuildKind.Spear => Palette.Hex("E8C565"),
                 _ => Palette.Hex("90D7E6"),
             };

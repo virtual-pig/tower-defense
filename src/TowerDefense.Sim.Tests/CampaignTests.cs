@@ -5,12 +5,12 @@ namespace TowerDefense.Sim.Tests;
 public sealed class CampaignTests
 {
     [Fact]
-    public void CatalogLoadsSixOrderedStages()
+    public void CatalogLoadsNineOrderedStages()
     {
         var (_, stages) = TestFixtures.LoadCampaign();
 
         Assert.Equal(
-            new[] { "1-1", "1-2", "1-3", "1-4", "1-5", "1-6" },
+            new[] { "1-1", "1-2", "1-3", "1-4", "1-5", "1-6", "1-7", "1-8", "1-9" },
             stages.Select(stage => stage.Id).ToArray());
         Assert.Equal("bottom", stages.Single(stage => stage.Id == "1-3").EntryPoint);
         Assert.Equal("left", stages.Single(stage => stage.Id == "1-4").EntryPoint);
@@ -34,7 +34,7 @@ public sealed class CampaignTests
             Assert.True(snapshot.BaseHp >= 800, $"{stage.Id} reference defense dropped below 3-star base HP: {snapshot.BaseHp}.");
             Assert.True(snapshot.DeploymentSpent <= stage.DeploymentBudget, $"{stage.Id} overspent its deployment budget.");
             Assert.Equal(stage.Waves.Count, snapshot.WavesStarted);
-            Assert.InRange(stage.Waves.Count, 5, 7);
+            Assert.InRange(stage.Waves.Count, 5, 9);
             Assert.Equal(stage.Waves.Sum(w => w.Count), snapshot.EnemiesKilled);
         }
     }
@@ -54,6 +54,27 @@ public sealed class CampaignTests
         Assert.Contains(stages.Single(s => s.Id == "1-2").Waves, w => w.EnemyId == "shield");
         Assert.Contains(stages.Single(s => s.Id == "1-3").Waves, w => w.EnemyId == "torch");
         Assert.Contains(stages.Single(s => s.Id == "1-4").Waves, w => w.EnemyId == "engineer");
+    }
+
+    [Fact]
+    public void IronTierStagesEachIntroduceTheirNewDefense()
+    {
+        var (_, stages) = TestFixtures.LoadCampaign();
+        var stage16 = stages.Single(stage => stage.Id == "1-6");
+        var stage17 = stages.Single(stage => stage.Id == "1-7");
+        var stage18 = stages.Single(stage => stage.Id == "1-8");
+        var stage19 = stages.Single(stage => stage.Id == "1-9");
+
+        Assert.DoesNotContain(stage16.RecommendedDefense, p => p.BlueprintId == "wall_iron");
+        Assert.Contains(stage17.RecommendedDefense, p => p.BlueprintId == "wall_iron");
+        Assert.DoesNotContain(stage17.RecommendedDefense, p => p.BlueprintId == "spear_iron");
+        Assert.Contains(stage18.RecommendedDefense, p => p.BlueprintId == "spear_iron");
+        Assert.DoesNotContain(stage18.RecommendedDefense, p => p.BlueprintId == "bow_iron");
+        Assert.Contains(stage19.RecommendedDefense, p => p.BlueprintId == "bow_iron");
+        Assert.Equal(new[] { "wall_iron" }, stage16.UnlockRewards);
+        Assert.Equal(new[] { "spear_iron" }, stage17.UnlockRewards);
+        Assert.Equal(new[] { "bow_iron" }, stage18.UnlockRewards);
+        Assert.Empty(stage19.UnlockRewards);
     }
 
     [Fact]

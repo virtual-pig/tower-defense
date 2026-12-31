@@ -26,6 +26,10 @@ public partial class Main : Control
     private double _accumulator;
     private BattleSimulation? _sim;
     private BattleSnapshot? _snapshot;
+    private CampaignProgress _progress = null!;
+    private IReadOnlyList<string> _newlyUnlockedBlueprints = Array.Empty<string>();
+    private bool _prepControlsEnabled = true;
+    private string? _lastSaveError;
 
     private Label _budgetValue = null!;
     private Label _budgetRemaining = null!;
@@ -57,12 +61,15 @@ public partial class Main : Control
     private Label _stageTitle = null!;
     private Label _stageDescription = null!;
 
-    private static readonly string[] FirstBatchBlueprintOrder =
+    private static readonly string[] BlueprintOrder =
     {
-        "wall_wood", "wall_stone",
-        "spear_wood", "spear_stone",
-        "bow_wood", "bow_stone",
+        "wall_wood", "wall_stone", "wall_iron",
+        "spear_wood", "spear_stone", "spear_iron",
+        "bow_wood", "bow_stone", "bow_iron",
     };
+
+    private static string ProgressPath =>
+        ProjectSettings.GlobalizePath("user://campaign_progress.json");
 
     public override void _Ready()
     {
@@ -81,7 +88,10 @@ public partial class Main : Control
             var dataDir = ProjectSettings.GlobalizePath("res://data");
             _config = BalanceConfig.Load(Path.Combine(dataDir, "balance.v0.2.json"));
             _stages = StageCatalog.LoadDirectory(Path.Combine(dataDir, "stages"), _config);
-            _stage = _stages[0];
+            _progress = CampaignProgressStorage.LoadOrNew(ProgressPath);
+            _stage = _stages.FirstOrDefault(stage =>
+                stage.Id == _progress.CurrentStageId
+                && _progress.IsStageUnlocked(stage.Id, _stages)) ?? _stages[0];
             _map = new GameMap(_config);
             BuildUi();
             ResetToPrep(loadRecommended: true);
@@ -214,7 +224,7 @@ public partial class Main : Control
         sidebar.AddChild(margin);
 
         var column = new VBoxContainer();
-        column.AddThemeConstantOverride("separation", 7);
+        column.AddThemeConstantOverride("separation", 5);
         margin.AddChild(column);
 
         column.AddChild(BuildStageSelector());
@@ -259,10 +269,10 @@ public partial class Main : Control
         UiKit.AddSectionHeading(column, "选择蓝图");
         var palette = new GridContainer { Columns = 3 };
         palette.AddThemeConstantOverride("h_separation", 8);
-        palette.AddThemeConstantOverride("v_separation", 8);
+        palette.AddThemeConstantOverride("v_separation", 6);
         palette.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         column.AddChild(palette);
-        foreach (var id in FirstBatchBlueprintOrder)
+        foreach (var id in BlueprintOrder)
         {
             if (!_config.Builds.TryGetValue(id, out var def))
                 continue;
@@ -271,17 +281,17 @@ public partial class Main : Control
                 Text = $"{def.Name}\n{def.DeploymentCost} 点",
                 ToggleMode = true,
                 ButtonGroup = new ButtonGroup { AllowUnpress = false },
-                CustomMinimumSize = new Vector2(0, 52),
+                CustomMinimumSize = new Vector2(0, 44),
             };
-            UiKit.ApplyButtonTheme(button, primary: false, fontSize: 13, minHeight: 52);
+            UiKit.ApplyButtonTheme(button, primary: false, fontSize: 12, minHeight: 44);
             button.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             var icon = _art.IconFor(id);
             if (icon is not null)
             {
                 button.Icon = icon;
                 button.ExpandIcon = false;
-                button.AddThemeConstantOverride("icon_max_width", 30);
-                button.AddThemeConstantOverride("h_separation", 5);
+                button.AddThemeConstantOverride("icon_max_width", 26);
+                button.AddThemeConstantOverride("h_separation", 4);
             }
             var blueprintId = id;
             button.Pressed += () => SelectBlueprint(blueprintId);
@@ -296,7 +306,7 @@ public partial class Main : Control
         }
 
         _selectedInfo = UiKit.MakeLabel(string.Empty, 12, Palette.Muted, true);
-        _selectedInfo.CustomMinimumSize = new Vector2(0, 48);
+        _selectedInfo.CustomMinimumSize = new Vector2(0, 44);
         column.AddChild(_selectedInfo);
 
         var utilityRow = new HBoxContainer();
@@ -404,9 +414,9 @@ public partial class Main : Control
     private HBoxContainer BuildStageSelector()
     {
         var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", 4);
+        row.AddThemeConstantOverride("separation", 3);
         var label = UiKit.MakeLabel("关卡", 12, Palette.Gold);
-        label.CustomMinimumSize = new Vector2(34, 0);
+        label.CustomMinimumSize = new Vector2(30, 0);
         row.AddChild(label);
 
         var group = new ButtonGroup { AllowUnpress = false };
@@ -436,6 +446,13 @@ public partial class Main : Control
         var stage = _stages.FirstOrDefault(candidate => candidate.Id == stageId);
         if (stage is null)
             return;
+        if (!_progress.IsStageUnlocked(stage.Id, _stages))
+        {
+            var index = _stages.ToList().FindIndex(candidate => candidate.Id == stage.Id);
+            var previous = index > 0 ? _stages[index - 1] : null;
+            _hintLabel.Text = $"{stage.Id} 尚未解锁：请先通关 {previous?.Id}。";
+            return;
+        }
         LoadStage(stage, loadRecommended: true);
     }
 
@@ -446,17 +463,86 @@ public partial class Main : Control
         _arena.EntryPointNames = _stage.ActiveEntryPoints();
         RefreshStageLabels();
         ResetToPrep(loadRecommended);
+        _progress.CurrentStageId = _stage.Id;
+        SaveProgress();
+        if (_lastSaveError is not null)
+            _hintLabel.Text += "  " + _lastSaveError;
         _arena.QueueRedraw();
     }
 
     private void RefreshStageLabels()
     {
-        _stageTitle.Text = $"{_stage.Id}  {_stage.Name}";
+        var cleared = _progress.IsCleared(_stage.Id);
+        _stageTitle.Text = cleared
+            ? $"{_stage.Id}  {_stage.Name}  {StarText(_progress.BestStars(_stage.Id))}"
+            : $"{_stage.Id}  {_stage.Name}";
         _stageDescription.Text = _stage.Description;
         _headerSubtitle.Text =
             $"{_stage.Id} {_stage.Name}   ·   入口：{EntryChineseSummary()}   ·   {_stage.Waves.Count} 波";
+        RefreshStageButtons();
+    }
+
+    private void RefreshStageButtons()
+    {
         foreach (var pair in _stageButtons)
+        {
+            var stage = _stages.FirstOrDefault(candidate => candidate.Id == pair.Key);
+            if (stage is null)
+                continue;
+            var unlocked = _progress.IsStageUnlocked(stage.Id, _stages);
             pair.Value.ButtonPressed = pair.Key == _stage.Id;
+            pair.Value.Disabled = !(_prepControlsEnabled && unlocked);
+            pair.Value.TooltipText = StageTooltip(stage);
+        }
+    }
+
+    private string StageTooltip(StageDef stage)
+    {
+        var index = _stages.ToList().FindIndex(candidate => candidate.Id == stage.Id);
+        if (!_progress.IsStageUnlocked(stage.Id, _stages))
+        {
+            var previous = index > 0 ? _stages[index - 1] : null;
+            return $"{stage.Id} {stage.Name} · 未解锁（通关 {previous?.Id} 后开放）";
+        }
+        if (_progress.IsCleared(stage.Id))
+        {
+            return $"{stage.Id} {stage.Name} · 最佳 {StarText(_progress.BestStars(stage.Id))} · 基地 {_progress.BestBaseHp(stage.Id)} / {_config.Core.MaxHp}";
+        }
+        return $"{stage.Id} {stage.Name} · 尚未通关";
+    }
+
+    private void RefreshBlueprintButtons()
+    {
+        var unlocked = _progress.UnlockedBlueprints(_config, _stages);
+        foreach (var pair in _blueprintButtons)
+        {
+            if (!_config.Builds.TryGetValue(pair.Key, out var def))
+                continue;
+            var button = pair.Value;
+            var isUnlocked = unlocked.Contains(pair.Key);
+            button.Disabled = !(_prepControlsEnabled && isUnlocked);
+            button.Text = isUnlocked
+                ? $"{def.Name}\n{def.DeploymentCost} 点"
+                : $"{def.Name}\n未解锁";
+            button.Modulate = isUnlocked ? Colors.White : new Color(1f, 1f, 1f, 0.68f);
+            if (isUnlocked)
+            {
+                button.TooltipText = $"{def.Name} · {def.DeploymentCost} 部署点";
+            }
+            else
+            {
+                var source = _progress.UnlockSourceForBlueprint(pair.Key, _stages);
+                button.TooltipText = source is null
+                    ? $"{def.Name} · 尚未解锁"
+                    : $"{def.Name} · 通关 {source.Id} {source.Name} 解锁";
+            }
+        }
+    }
+
+    private static string StarText(int stars)
+    {
+        var clamped = Math.Clamp(stars, 0, 3);
+        return new string('★', clamped) + new string('☆', 3 - clamped);
     }
 
     private string EntryChineseSummary() =>
@@ -577,8 +663,8 @@ public partial class Main : Control
         UpdateBudgetUi();
         UpdateSelectedInfo();
         _hintLabel.Text = loadRecommended
-            ? $"已载入推荐布防（{GetSpent()} / {_stage.DeploymentBudget} 点）。可右键拆除、左键改造，然后点击“开始战斗”。"
-            : "左键点击空格放置守军；右键点击已放单位可拆除并返还部署点。";
+            ? $"已载入推荐布防（{GetSpent()} / {_stage.DeploymentBudget} 点）。可右键拆除、左键改造，然后点击“开始战斗”；进度会自动保存。"
+            : "左键点击空格放置守军；右键点击已放单位可拆除并返还部署点。进度会自动保存。";
         UpdateBattleUi();
     }
 
@@ -591,7 +677,9 @@ public partial class Main : Control
 
     private void SelectBlueprint(string blueprintId)
     {
-        if (_phase != "prep")
+        if (_phase != "prep" || !_prepControlsEnabled)
+            return;
+        if (!_progress.UnlockedBlueprints(_config, _stages).Contains(blueprintId))
             return;
         _selectedBlueprintId = blueprintId;
         _arena.SelectedBlueprintId = blueprintId;
@@ -655,6 +743,11 @@ public partial class Main : Control
         }
         if (!_config.Builds.TryGetValue(_selectedBlueprintId, out var def))
             return;
+        if (!_progress.UnlockedBlueprints(_config, _stages).Contains(_selectedBlueprintId))
+        {
+            _hintLabel.Text = $"{def.Name} 尚未解锁；通关对应关卡后即可在本关部署。";
+            return;
+        }
         var spent = GetSpent();
         if (spent + def.DeploymentCost > _stage.DeploymentBudget)
         {
@@ -729,6 +822,33 @@ public partial class Main : Control
         _arena.QueueRedraw();
         _speedButton.Disabled = true;
         var victory = _snapshot.Outcome == BattleOutcome.Victory;
+        if (victory)
+        {
+            var recorded = false;
+            try
+            {
+                _newlyUnlockedBlueprints = _progress.RecordVictory(
+                    _stage.Id, _snapshot.BaseHp, _snapshot.Tick, _config, _stages);
+                recorded = true;
+            }
+            catch (Exception exception)
+            {
+                _newlyUnlockedBlueprints = Array.Empty<string>();
+                _lastSaveError = "进度记录失败：" + exception.Message;
+                GD.PushWarning(exception.ToString());
+            }
+            if (recorded)
+            {
+                _progress.CurrentStageId = _stage.Id;
+                SaveProgress();
+            }
+        }
+        else
+        {
+            _newlyUnlockedBlueprints = Array.Empty<string>();
+        }
+        RefreshStageLabels();
+        RefreshBlueprintButtons();
         _startButton.Text = victory ? "守城成功" : "守城失败";
         UpdateBattleUi();
         ShowResultOverlay(_snapshot);
@@ -742,6 +862,23 @@ public partial class Main : Control
         _resultSubtitle.Text = victory
             ? $"敌军全部清除，{_stage.Id}「{_stage.Name}」通过。本关的城门防线经受住了考验。"
             : "基地被攻破或超时。试试把墙连得更长、补足弓弩台，或调整城墙位置。";
+        if (victory)
+        {
+            var bestStars = _progress.BestStars(_stage.Id);
+            _resultSubtitle.Text +=
+                $"\n最佳记录：{StarText(bestStars)} · 基地 {_progress.BestBaseHp(_stage.Id)} / {_config.Core.MaxHp}";
+            if (_newlyUnlockedBlueprints.Count > 0)
+            {
+                var names = _newlyUnlockedBlueprints
+                    .Select(id => _config.Builds.TryGetValue(id, out var def) ? def.Name : id);
+                _resultSubtitle.Text += $"\n首通解锁：{string.Join("、", names)}";
+            }
+            _resultSubtitle.Text += _lastSaveError is null ? "\n进度已自动保存" : $"\n{_lastSaveError}";
+        }
+        else if (_lastSaveError is not null)
+        {
+            _resultSubtitle.Text += $"\n{_lastSaveError}";
+        }
 
         StageDef? nextStage = null;
         for (var i = 0; i + 1 < _stages.Count; i++)
@@ -752,15 +889,17 @@ public partial class Main : Control
                 break;
             }
         }
-        _pendingNextStageId = victory ? nextStage?.Id : null;
+        _pendingNextStageId = victory && nextStage is not null
+            && _progress.IsStageUnlocked(nextStage.Id, _stages)
+            ? nextStage.Id
+            : null;
         _resultPrimary.Text = _pendingNextStageId is not null
             ? $"下一关：{nextStage!.Id} {nextStage.Name}"
             : "再战一次（保留布防）";
         if (victory)
         {
-            var ratio = snapshot.BaseMaxHp <= 0 ? 0f : (float)snapshot.BaseHp / snapshot.BaseMaxHp;
-            var stars = ratio >= 0.8f ? 3 : ratio >= 0.4f ? 2 : 1;
-            _resultStars.Text = new string('★', stars) + new string('☆', 3 - stars);
+            var stars = CampaignProgress.StarsFor(snapshot.BaseHp, snapshot.BaseMaxHp);
+            _resultStars.Text = StarText(stars);
             _resultStars.AddThemeColorOverride("font_color", Palette.Gold);
         }
         else
@@ -819,6 +958,20 @@ public partial class Main : Control
     // ------------------------------------------------------------------
     // UI refresh helpers
     // ------------------------------------------------------------------
+    private void SaveProgress()
+    {
+        try
+        {
+            CampaignProgressStorage.Save(ProgressPath, _progress);
+            _lastSaveError = null;
+        }
+        catch (Exception exception)
+        {
+            _lastSaveError = "存档写入失败：" + exception.Message;
+            GD.PushWarning(exception.ToString());
+        }
+    }
+
     private int GetSpent()
     {
         var spent = 0;
@@ -860,9 +1013,15 @@ public partial class Main : Control
                 break;
             default:
                 var siege = def.SiegeDamageMultiplierBp > 10_000 ? $" · 对攻城器械 ×{def.SiegeDamageMultiplierBp / 10_000f:0.00}" : string.Empty;
+                var pierce = def.PierceCount > 1
+                    ? $" · 贯穿 {def.PierceCount} 个（{string.Join("/", def.PierceFalloffBp.Take(def.PierceCount).Select(bp => bp / 100))}%）"
+                    : string.Empty;
+                var minRange = def.MinRangeMilliCells > 0
+                    ? $"最小射程 {def.MinRangeMilliCells / 1000f:0.0} 格，近身敌人无法攻击。"
+                    : "远程攻击暂不判断城墙遮挡。";
                 _selectedInfo.Text =
-                    $"{def.Name} · {def.DeploymentCost} 部署点 · 耐久 {def.MaxHp} · DPS {def.DamagePerHit * _config.TickRateHz / def.AttackIntervalTicks} · 破甲 {def.ArmorPenBp / 100}% · 射程 {def.RangeMilliCells / 1000f:0.0} 格{siege}\n" +
-                    "固定炮台，占格并阻挡移动；远程攻击暂不判断城墙遮挡。";
+                    $"{def.Name} · {def.DeploymentCost} 部署点 · 耐久 {def.MaxHp} · DPS {def.DamagePerHit * _config.TickRateHz / def.AttackIntervalTicks} · 破甲 {def.ArmorPenBp / 100}% · 射程 {def.RangeMilliCells / 1000f:0.0} 格{siege}{pierce}\n" +
+                    $"固定炮台，占格并阻挡移动；{minRange}";
                 break;
         }
     }
@@ -950,10 +1109,9 @@ public partial class Main : Control
 
     private void SetPrepControlsEnabled(bool enabled)
     {
-        foreach (var button in _blueprintButtons.Values)
-            button.Disabled = !enabled;
-        foreach (var button in _stageButtons.Values)
-            button.Disabled = !enabled;
+        _prepControlsEnabled = enabled;
+        RefreshBlueprintButtons();
+        RefreshStageButtons();
         _recommendButton.Disabled = !enabled;
         _clearButton.Disabled = !enabled;
     }

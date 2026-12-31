@@ -40,6 +40,11 @@
     "armor": 20,
     "fireMultiplierBp": 10000
   },
+  "startingBlueprints": [
+    "wall_wood", "wall_stone",
+    "spear_wood", "spear_stone",
+    "bow_wood", "bow_stone"
+  ],
   "walls": [
     {
       "id": "wall_wood",
@@ -280,7 +285,7 @@
       "splashRatioBp": 5000,
       "splashTargets": ["wall", "emplacement"],
       "threatCost": 28,
-      "tags": ["ranged", "siege"]
+      "tags": ["ranged", "siege", "siege_engine"]
     },
     {
       "id": "ram",
@@ -298,7 +303,7 @@
       "aggroRangeMilliCells": 2000,
       "structureDamageMultiplierBp": 15000,
       "threatCost": 36,
-      "tags": ["melee", "siege"]
+      "tags": ["melee", "siege", "siege_engine"]
     },
     {
       "id": "standard_bearer",
@@ -347,7 +352,7 @@
         "spearBehindWallSplashBp": 5000
       },
       "threatCost": 120,
-      "tags": ["boss", "siege"]
+      "tags": ["boss", "siege", "siege_engine"]
     }
   ]
 }

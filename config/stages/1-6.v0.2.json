@@ -40,5 +40,6 @@
     { "blueprintId": "spear_stone", "x": 9, "y": 11 },
     { "blueprintId": "bow_wood", "x": 7, "y": 10 },
     { "blueprintId": "bow_wood", "x": 9, "y": 10 }
-  ]
+  ],
+  "unlockRewards": ["wall_iron"]
 }

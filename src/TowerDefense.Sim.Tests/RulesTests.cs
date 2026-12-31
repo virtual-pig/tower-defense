@@ -16,6 +16,10 @@ public sealed class RulesTests
         Assert.Equal(3, config.Walls.Count);
         Assert.Equal(3, config.Spears.Count);
         Assert.Equal(3, config.Archers.Count);
+        Assert.Equal(9, config.Builds.Count);
+        Assert.Equal(
+            new[] { "wall_wood", "wall_stone", "spear_wood", "spear_stone", "bow_wood", "bow_stone" },
+            config.StartingBlueprints.ToArray());
         Assert.Equal(8, config.Enemies.Count);
         Assert.Equal("1-1", stage.Id);
         Assert.Equal("right", stage.EntryPoint);

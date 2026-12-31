@@ -7,6 +7,8 @@ public static class SimConstants
     public const int BasisPoints = 10_000;
     public const int MilliCellsPerCell = 1_000;
     public const int MaxMitigationBp = 7_500;
+    /// <summary>Half of the 0.6-cell-wide line used by the bed crossbow.</summary>
+    public const int LinePierceHalfWidthMilliCells = 300;
 }
 
 public sealed class BalanceConfig
@@ -18,6 +20,7 @@ public sealed class BalanceConfig
     public GridConfig Grid { get; set; } = new();
     public RoutingConfig Routing { get; set; } = new();
     public CoreDef Core { get; set; } = new();
+    public List<string> StartingBlueprints { get; set; } = new();
     public List<WallDef> Walls { get; set; } = new();
     public List<SpearDef> Spears { get; set; } = new();
     public List<ArcherDef> Archers { get; set; } = new();
@@ -55,6 +58,8 @@ public sealed class BalanceConfig
             throw new InvalidOperationException("Grid dimensions must be positive.");
         if (Core.MaxHp <= 0)
             throw new InvalidOperationException("core.maxHp must be positive.");
+        if (StartingBlueprints.Count == 0)
+            throw new InvalidOperationException("startingBlueprints must contain at least one blueprint.");
 
         _builds.Clear();
         _enemiesById.Clear();
@@ -161,11 +166,27 @@ public sealed class BalanceConfig
                     throw new InvalidOperationException($"Blueprint {def.Id} has invalid attack values.");
                 if (def.RangeMilliCells <= 0)
                     throw new InvalidOperationException($"Blueprint {def.Id} has invalid range.");
+                if (def.MinRangeMilliCells < 0 || def.MinRangeMilliCells > def.RangeMilliCells)
+                    throw new InvalidOperationException($"Blueprint {def.Id} has an invalid minimum range.");
+                if (def.PierceCount < 0 || def.PierceCount > 3)
+                    throw new InvalidOperationException($"Blueprint {def.Id} has an invalid pierce count.");
+                if (def.PierceCount > 0 && def.PierceFalloffBp.Length < def.PierceCount)
+                    throw new InvalidOperationException($"Blueprint {def.Id} needs one pierce falloff per target.");
+                if (def.PierceFalloffBp.Any(falloff => falloff <= 0 || falloff > SimConstants.BasisPoints))
+                    throw new InvalidOperationException($"Blueprint {def.Id} has an invalid pierce falloff.");
             }
             if (!_builds.TryAdd(def.Id, def))
                 throw new InvalidOperationException($"Duplicate blueprint id: {def.Id}");
             target.Add(def);
         }
+
+        foreach (var blueprintId in StartingBlueprints)
+        {
+            if (!_builds.ContainsKey(blueprintId))
+                throw new InvalidOperationException($"Unknown starting blueprint '{blueprintId}'.");
+        }
+        if (StartingBlueprints.Distinct(StringComparer.Ordinal).Count() != StartingBlueprints.Count)
+            throw new InvalidOperationException("startingBlueprints contains duplicate ids.");
     }
 }
 
@@ -362,6 +383,12 @@ public sealed class StageDef
     public WaveTriggerDef WaveTrigger { get; set; } = new();
     public List<WaveDef> Waves { get; set; } = new();
     public List<Placement> RecommendedDefense { get; set; } = new();
+    /// <summary>
+    /// Blueprint ids granted by the first clear of this stage.  The blueprints
+    /// become available for the following stage; the reward is persisted in the
+    /// campaign save alongside the stage's best stars and base HP.
+    /// </summary>
+    public List<string> UnlockRewards { get; set; } = new();
 
     public string GetEffectiveEntryPoint(int waveIndex) =>
         GetEffectiveEntryPoint(Waves[waveIndex]);
@@ -421,6 +448,13 @@ public sealed class StageDef
             var entryPoint = GetEffectiveEntryPoint(wave);
             if (!config.Grid.EntryPoints.ContainsKey(entryPoint))
                 throw new InvalidOperationException($"Wave {i + 1} references unknown entryPoint '{entryPoint}'.");
+        }
+        if (UnlockRewards.Distinct(StringComparer.Ordinal).Count() != UnlockRewards.Count)
+            throw new InvalidOperationException($"Stage {Id} has duplicate unlock rewards.");
+        foreach (var blueprintId in UnlockRewards)
+        {
+            if (!config.Builds.ContainsKey(blueprintId))
+                throw new InvalidOperationException($"Stage {Id} unlocks unknown blueprint '{blueprintId}'.");
         }
     }
 }
